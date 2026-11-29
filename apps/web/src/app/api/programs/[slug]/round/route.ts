@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { hostProgram } from "@/lib/hostProgram";
-import { liveRoundStatus, startLiveRound, stopLiveRound, testGoalAlert } from "@/lib/liveRound";
+import { liveRoundStatus, manualGoal, startLiveRound, stopLiveRound, testGoalAlert, undoManualGoal } from "@/lib/liveRound";
 import { configOf, getProgram, listPrograms, syncProgramRoom } from "@/lib/programs";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -55,6 +55,14 @@ export async function POST(request: Request, { params }: Params) {
   }
   if (body?.action === "stop") {
     stopLiveRound(program.slug);
+    return NextResponse.json({ status: liveRoundStatus(program.slug) });
+  }
+  if (body?.action === "goal" && typeof body.match === "string" && (body.side === "home" || body.side === "away")) {
+    if (!manualGoal(program.slug, body.match, body.side)) return NextResponse.json({ error: "Jogo não encontrado na rodada ao vivo" }, { status: 404 });
+    return NextResponse.json({ status: liveRoundStatus(program.slug) });
+  }
+  if (body?.action === "undo" && typeof body.match === "string") {
+    undoManualGoal(program.slug, body.match);
     return NextResponse.json({ status: liveRoundStatus(program.slug) });
   }
   if (body?.action === "test") {

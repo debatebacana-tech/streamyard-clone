@@ -8,9 +8,9 @@ import type { BoardMatch, BoardRow, BoardTeam, LiveRoundData, RoundAlertData } f
 // Everything lives in memory (like the YouTube chat) and goes to the screens
 // through the room metadata; nobody has to press anything during the games.
 
-const POLL_MS = 20_000;
+const POLL_MS = 8_000;
 // Scores straight from the source on every poll; the table a bit less often.
-const MATCHES_MAX_AGE = 10_000;
+const MATCHES_MAX_AGE = 4_000;
 const TABLE_MAX_AGE = 60_000;
 const MAX_RUN_MS = 6 * 3600 * 1000;
 const KEEP_ALERTS = 8;
@@ -27,6 +27,7 @@ export type LiveRoundStatus = {
   live: number;
   finished: number;
   error: string | null;
+  games: { id: string; home: string; away: string; score: [number, number] | null; state: BoardMatch["state"]; manual: boolean }[];
 };
 
 type State = {
@@ -42,6 +43,9 @@ type State = {
   generation: number;
   // Last seen score per match id, to spot goals.
   scores: Map<string, [number, number]>;
+  // Goals the director called by hand (seen on a faster feed) before the
+  // source has them: shown until the source catches up.
+  manual: Map<string, [number, number]>;
   // Relegation zone at the last poll (null = first poll).
   z4: Set<string> | null;
   // Games each team had played before this round (learned before kickoff).
@@ -56,7 +60,7 @@ const key = (t: BoardTeam) => t.id || t.name;
 
 export function liveRoundStatus(slug: string): LiveRoundStatus {
   const st = rounds.get(slug);
-  if (!st) return { running: false, competition: null, from: null, to: null, updatedAt: null, live: 0, finished: 0, error: null };
+  if (!st) return { running: false, competition: null, from: null, to: null, updatedAt: null, live: 0, finished: 0, error: null, games: [] };
   const matches = st.data?.matches ?? [];
   return {
     running: true,
@@ -67,6 +71,16 @@ export function liveRoundStatus(slug: string): LiveRoundStatus {
     live: matches.filter((m) => m.state === "in").length,
     finished: matches.filter((m) => m.state === "post").length,
     error: st.error,
+    games: matches
+      .filter((m) => m.id)
+      .map((m) => ({
+        id: m.id!,
+        home: m.home.abbr || m.home.name,
+        away: m.away.abbr || m.away.name,
+        score: m.home.score === null || m.away.score === null ? null : [m.home.score, m.away.score],
+        state: m.state,
+        manual: st.manual.has(m.id!),
+      })),
   };
 }
 
@@ -89,6 +103,7 @@ export function startLiveRound(slug: string, input: { competition: string; from:
     startedAt: Date.now(),
     generation: Math.random(),
     scores: new Map(),
+    manual: new Map(),
     z4: null,
     basePlayed: new Map(),
     onUpdate,
@@ -104,6 +119,46 @@ export function stopLiveRound(slug: string) {
   if (st.timer) clearTimeout(st.timer);
   rounds.delete(slug);
   st.onUpdate(slug);
+}
+
+// A goal called by hand (the director saw it on a faster feed): the alert goes
+// out now and the score shows it until the source catches up; the source's own
+// detection then finds no change, so the alert is not repeated.
+export function manualGoal(slug: string, matchId: string, side: "home" | "away"): boolean {
+  const st = rounds.get(slug);
+  const m = st?.data?.matches.find((x) => x.id === matchId);
+  if (!st?.data || !m) return false;
+  const h = (m.home.score ?? 0) + (side === "home" ? 1 : 0);
+  const a = (m.away.score ?? 0) + (side === "away" ? 1 : 0);
+  st.manual.set(matchId, [h, a]);
+  st.scores.set(matchId, [h, a]);
+  m.home = { ...m.home, score: h };
+  m.away = { ...m.away, score: a };
+  if (m.state === "pre") m.state = "in";
+  pushAlert(st.data, {
+    id: `${matchId}-${h}-${a}`,
+    kind: "gol",
+    at: Date.now(),
+    team: side === "home" ? m.home : m.away,
+    home: { ...m.home, score: h },
+    away: { ...m.away, score: a },
+    side,
+    minute: m.detail,
+    player: "",
+    sound: st.sound,
+  });
+  st.onUpdate(slug);
+  return true;
+}
+
+// Takes back the hand-called goals of a match (wrong call): the source's score shows again.
+export function undoManualGoal(slug: string, matchId: string): boolean {
+  const st = rounds.get(slug);
+  if (!st?.manual.delete(matchId)) return false;
+  // Refresh now (one polling chain: the pending one is replaced).
+  if (st.timer) clearTimeout(st.timer);
+  void poll(st, st.generation);
+  return true;
 }
 
 // A made-up goal (first match of the round) to rehearse the alert and its sound.
@@ -141,6 +196,20 @@ async function poll(st: State, generation: number) {
     const featured = matches.find((m) => m.state === "in") ?? matches.find((m) => m.state === "pre") ?? matches[matches.length - 1];
     if (featured?.id) data.lineups = await fetchLineups(st.competition, featured.id).catch(() => data.lineups ?? null);
     const now = Date.now();
+
+    // Hand-called goals the source has not caught up with yet.
+    for (const m of matches) {
+      const called = m.id ? st.manual.get(m.id) : undefined;
+      if (!m.id || !called) continue;
+      const src = (m.home.score ?? 0) + (m.away.score ?? 0);
+      if (m.home.score !== null && src >= called[0] + called[1]) {
+        st.manual.delete(m.id);
+        continue;
+      }
+      m.home = { ...m.home, score: called[0] };
+      m.away = { ...m.away, score: called[1] };
+      if (m.state === "pre") m.state = "in";
+    }
 
     // Goals: a side's score went up since the last poll.
     for (const m of matches) {

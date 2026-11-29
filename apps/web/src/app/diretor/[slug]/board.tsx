@@ -52,6 +52,7 @@ type RoundStatus = {
   live: number;
   finished: number;
   error: string | null;
+  games: { id: string; home: string; away: string; score: [number, number] | null; state: "pre" | "in" | "post"; manual: boolean }[];
 };
 
 // Live round: the server follows the matches by itself; the screens update and
@@ -216,6 +217,29 @@ function LiveRoundBox({
             )}
           </p>
           {status?.error && <p className="text-xs text-amber-400">{status.error}</p>}
+          {(status?.games ?? []).some((g) => g.state !== "post") && (
+            <div className="space-y-1 rounded-md bg-neutral-900 p-2">
+              <p className="text-xs font-semibold text-neutral-300">⚽ Gol agora (viu no campinho? clique: o aviso entra na hora; quando a ESPN confirmar, não repete)</p>
+              {(status?.games ?? [])
+                .filter((g) => g.state !== "post")
+                .map((g) => (
+                  <div key={g.id} className="flex flex-wrap items-center gap-2 text-sm">
+                    <button className={btnGo} disabled={busy} onClick={() => act({ action: "goal", match: g.id, side: "home" })}>
+                      ⚽ Gol {g.home}
+                    </button>
+                    <span className="w-14 text-center font-bold tabular-nums">{g.score ? `${g.score[0]} x ${g.score[1]}` : "x"}</span>
+                    <button className={btnGo} disabled={busy} onClick={() => act({ action: "goal", match: g.id, side: "away" })}>
+                      ⚽ Gol {g.away}
+                    </button>
+                    {g.manual && (
+                      <button className={btn} disabled={busy} onClick={() => act({ action: "undo", match: g.id })}>
+                        Desfazer gol manual
+                      </button>
+                    )}
+                  </div>
+                ))}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <button className={btnOn} onClick={() => onAir("jogos")}>
               No ar: jogos ao vivo
