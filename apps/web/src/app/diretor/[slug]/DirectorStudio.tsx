@@ -128,7 +128,7 @@ function LiveControl({ slug }: { slug: string }) {
   );
 }
 
-function Monitor({ label, tone, children }: { label: string; tone: "green" | "red"; children: React.ReactNode }) {
+function Monitor({ label, tone, children, className = "" }: { label: string; tone: "green" | "red"; children: React.ReactNode; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -142,7 +142,7 @@ function Monitor({ label, tone, children }: { label: string; tone: "green" | "re
     job?.catch(() => {});
   };
   return (
-    <div className="min-w-0 flex-1 space-y-1">
+    <div className={`min-w-0 flex-1 space-y-1 ${className}`}>
       <p className={`flex items-center gap-2 text-xs font-bold tracking-widest ${tone === "red" ? "text-red-500" : "text-emerald-500"}`}>
         <span>
           {label} <span className="font-normal tracking-normal text-neutral-500">· arraste uma janela sobre outra para trocar</span>
@@ -196,15 +196,18 @@ function Workspace() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-stretch gap-3">
-        <Monitor label="PRÉVIA" tone="green">
+      {/* Landscape: PRÉVIA | CORTAR | NO AR | chat in one row. Portrait screens
+          (a monitor turned upright): NO AR on top at full width, then PRÉVIA,
+          CORTAR and the chat in the row below. */}
+      <div className="flex items-stretch gap-3 portrait:flex-wrap">
+        <Monitor label="PRÉVIA" tone="green" className="portrait:order-2">
           <ShowComposition
             scene={scenes.draft}
             emptyHint="Ninguém em cena — use “Pôr em cena” nos participantes"
             onArrange={(p) => patch(p)}
           />
         </Monitor>
-        <div className="flex w-28 shrink-0 flex-col items-center justify-center gap-2">
+        <div className="flex w-28 shrink-0 flex-col items-center justify-center gap-2 portrait:order-3">
           <button
             onClick={async () => {
               setCutting(true);
@@ -222,14 +225,18 @@ function Workspace() {
             direto no ar
           </label>
         </div>
-        <Monitor label="NO AR" tone="red">
+        <Monitor label="NO AR" tone="red" className="portrait:order-1 portrait:basis-full">
           <ShowComposition media="play" emptyHint="Ninguém em cena" onArrange={(p) => patch(p, { air: true })} />
           <AudioUnlock />
         </Monitor>
         {showChat ? (
-          <ChatDock onClose={() => toggleChat(false)} />
+          <ChatDock onClose={() => toggleChat(false)} className="portrait:order-4" />
         ) : (
-          <button onClick={() => toggleChat(true)} className="studio-bar w-8 shrink-0 text-[10px] font-bold tracking-widest text-neutral-400 hover:text-white [writing-mode:vertical-rl]" title="Mostrar o chat">
+          <button
+            onClick={() => toggleChat(true)}
+            className="studio-bar w-8 shrink-0 text-[10px] font-bold tracking-widest text-neutral-400 [writing-mode:vertical-rl] hover:text-white portrait:order-4"
+            title="Mostrar o chat"
+          >
             CHAT
           </button>
         )}

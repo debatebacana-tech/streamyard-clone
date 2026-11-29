@@ -6,7 +6,7 @@ import { useDirector } from "./context";
 
 // The YouTube chat always in sight, in a column beside the air monitor:
 // newest at the bottom, a click puts a message on air (highlight).
-export function ChatDock({ onClose }: { onClose: () => void }) {
+export function ChatDock({ onClose, className = "" }: { onClose: () => void; className?: string }) {
   const { slug, scenes, patch } = useDirector();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [running, setRunning] = useState<boolean | null>(null);
@@ -39,7 +39,7 @@ export function ChatDock({ onClose }: { onClose: () => void }) {
   }, [count]);
 
   return (
-    <div className="studio-bar flex w-72 shrink-0 flex-col overflow-hidden">
+    <div className={`studio-bar flex w-72 shrink-0 flex-col overflow-hidden ${className}`}>
       <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
         <span className="text-xs font-bold tracking-widest">CHAT DO YOUTUBE</span>
         <span className="flex items-center gap-2">
