@@ -147,6 +147,14 @@ export async function fetchMatches(id: string, from: string, to: string, maxAge 
       const state = s(o(status.type).state);
       const score = (c: Raw) => (state === "pre" ? null : Number.parseInt(s(c.score), 10) || 0);
       const homeId = s(o(home.team).id);
+      const reds = a(comp.details)
+        .map(o)
+        .filter((d) => d.redCard === true)
+        .map((d) => ({
+          side: (s(o(d.team).id) === homeId ? "home" : "away") as "home" | "away",
+          minute: s(o(d.clock).displayValue),
+          player: s(o(a(d.athletesInvolved)[0]).shortName) || s(o(a(d.athletesInvolved)[0]).displayName),
+        }));
       const goals: MatchGoal[] = a(comp.details)
         .map(o)
         .filter((d) => d.scoringPlay === true && d.shootout !== true)
@@ -160,6 +168,7 @@ export async function fetchMatches(id: string, from: string, to: string, maxAge 
       byId.set(s(ev.id), {
         id: s(ev.id) || undefined,
         goals,
+        reds,
         date: Date.parse(s(ev.date)) || 0,
         state: state === "in" || state === "post" ? state : "pre",
         detail: matchDetail(status),
@@ -320,25 +329,111 @@ export async function fetchBracket(id: string): Promise<{ bracket: BracketRound[
   return { bracket, logo: await leagueLogo(id) };
 }
 
-const POS_PT: Record<string, string> = { G: "GOL", D: "DEF", M: "MEI", F: "ATA", SUB: "" };
+const POS_PT: Record<string, string> = {
+  G: "GOL",
+  GK: "GOL",
+  D: "DEF",
+  M: "MEI",
+  F: "ATA",
+  SUB: "",
+  RB: "LD",
+  LB: "LE",
+  RWB: "ALD",
+  LWB: "ALE",
+  CD: "ZAG",
+  "CD-R": "ZAG",
+  "CD-L": "ZAG",
+  CB: "ZAG",
+  DM: "VOL",
+  CM: "VOL",
+  "CM-R": "VOL",
+  "CM-L": "VOL",
+  RM: "MD",
+  LM: "ME",
+  AM: "MEI",
+  "AM-R": "MEI",
+  "AM-L": "MEI",
+  RW: "PD",
+  LW: "PE",
+  RF: "PD",
+  LF: "PE",
+  CF: "ATA",
+  "CF-R": "ATA",
+  "CF-L": "ATA",
+  ST: "ATA",
+};
 
-// Both lineups of a match (ESPN summary), or null while not announced yet.
-export async function fetchLineups(id: string, eventId: string, maxAge = 120_000): Promise<{ home: Lineup; away: Lineup } | null> {
+// A card or substitution in a match (ESPN summary key events).
+export type MatchEvent = {
+  key: string;
+  kind: "cartao" | "subst";
+  color: "amarelo" | "vermelho" | null;
+  side: "home" | "away";
+  minute: string;
+  player: string;
+  playerId: string;
+  playerOut: string;
+  playerOutId: string;
+};
+
+// Both lineups of a match (null while not announced yet), with cards and
+// substitutions marked on the players, plus those events in order.
+export async function fetchMatchDetail(
+  id: string,
+  eventId: string,
+  maxAge = 20_000,
+): Promise<{ lineups: { home: Lineup; away: Lineup } | null; events: MatchEvent[] }> {
   const data = o(await getJson(`/site/v2/sports/soccer/${id}/summary?event=${encodeURIComponent(eventId)}`, maxAge));
   const rosters = a(data.rosters).map(o);
+  const homeRoster = rosters.find((r) => r.homeAway === "home") ?? rosters[0];
+  const homeTeamId = s(o(homeRoster?.team).id);
+
+  const events: MatchEvent[] = [];
+  for (const k of a(data.keyEvents).map(o)) {
+    const text = s(o(k.type).text);
+    const kind = /substitution/i.test(text) ? "subst" : /yellow card|red card/i.test(text) ? "cartao" : null;
+    if (!kind) continue;
+    const people = a(k.participants).map((p) => o(o(p).athlete));
+    const name = (x: Raw | undefined) => (x ? (s(x.shortName) || s(x.displayName)).slice(0, 28) : "");
+    events.push({
+      key: s(k.id) || `${text}-${s(o(k.clock).displayValue)}-${name(people[0])}`,
+      kind,
+      color: kind === "cartao" ? (/red/i.test(text) ? "vermelho" : "amarelo") : null,
+      side: s(o(k.team).id) === homeTeamId ? "home" : "away",
+      minute: s(o(k.clock).displayValue),
+      player: name(people[0]),
+      playerId: s(people[0]?.id),
+      playerOut: kind === "subst" ? name(people[1]) : "",
+      playerOutId: kind === "subst" ? s(people[1]?.id) : "",
+    });
+  }
+
   const side = (r: Raw): Lineup | null => {
     const players = a(r.roster).map(o);
     if (!players.length) return null;
     const player = (p: Raw): LineupPlayer => {
       const ath = o(p.athlete);
-      return { number: s(p.jersey).slice(0, 3), name: (s(ath.shortName) || s(ath.displayName)).slice(0, 28), pos: POS_PT[s(o(p.position).abbreviation)] ?? s(o(p.position).abbreviation).slice(0, 4) };
+      const pid = s(ath.id);
+      const cards = events.filter((e) => e.kind === "cartao" && e.playerId === pid);
+      const out = events.find((e) => e.kind === "subst" && e.playerOutId === pid);
+      const came = events.find((e) => e.kind === "subst" && e.playerId === pid);
+      return {
+        id: pid || undefined,
+        number: s(p.jersey).slice(0, 3),
+        name: (s(ath.shortName) || s(ath.displayName)).slice(0, 28),
+        pos: POS_PT[s(o(p.position).abbreviation)] ?? s(o(p.position).abbreviation).slice(0, 4),
+        card: cards.some((c) => c.color === "vermelho") || cards.length > 1 ? "vermelho" : cards.length ? "amarelo" : null,
+        out: out ? out.minute || "sai" : null,
+        in: came ? came.minute || "entra" : null,
+      };
     };
     const starters = players.filter((p) => p.starter === true).sort((x, y) => Number(x.formationPlace ?? 0) - Number(y.formationPlace ?? 0));
-    return { team: team(r.team), formation: s(r.formation).slice(0, 12), starters: starters.map(player).slice(0, 11), bench: players.filter((p) => p.starter !== true).map(player).slice(0, 12) };
+    // Players who came on first on the bench list.
+    const bench = players.filter((p) => p.starter !== true).map(player).sort((x, y) => Number(Boolean(y.in)) - Number(Boolean(x.in)));
+    return { team: team(r.team), formation: s(r.formation).slice(0, 12), starters: starters.map(player).slice(0, 11), bench: bench.slice(0, 12) };
   };
-  const home = rosters.find((r) => r.homeAway === "home") ?? rosters[0];
-  const away = rosters.find((r) => r.homeAway === "away") ?? rosters[1];
-  const h = home && side(home);
-  const w = away && side(away);
-  return h && w && h.starters.length && w.starters.length ? { home: h, away: w } : null;
+  const awayRoster = rosters.find((r) => r.homeAway === "away") ?? rosters[1];
+  const h = homeRoster && side(homeRoster);
+  const w = awayRoster && side(awayRoster);
+  return { lineups: h && w && h.starters.length && w.starters.length ? { home: h, away: w } : null, events };
 }

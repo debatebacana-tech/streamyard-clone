@@ -275,6 +275,8 @@ export type MatchGoal = { side: "home" | "away"; minute: string; player: string;
 export type BoardMatch = {
   id?: string;
   goals?: MatchGoal[];
+  // Red cards so far (server side: alerts for every game).
+  reds?: { side: "home" | "away"; minute: string; player: string }[];
   date: number;
   state: "pre" | "in" | "post";
   detail: string;
@@ -507,9 +509,14 @@ export type RoundAlertData =
       player: string;
       sound: string | null;
     }
-  | { id: string; kind: "z4"; at: number; entered: BoardTeam[]; left: BoardTeam[] };
+  | { id: string; kind: "z4"; at: number; entered: BoardTeam[]; left: BoardTeam[] }
+  // Card or substitution (player in / player out).
+  | { id: string; kind: "cartao"; at: number; color: "amarelo" | "vermelho"; team: BoardTeam; player: string; minute: string }
+  | { id: string; kind: "subst"; at: number; team: BoardTeam; playerIn: string; playerOut: string; minute: string };
 // A team's lineup (live round): starters in formation order, then the bench.
-export type LineupPlayer = { number: string; name: string; pos: string };
+// id: the source's athlete id (to mark cards and substitutions);
+// card: "amarelo" | "vermelho"; out/in: substituted (minute shown on air).
+export type LineupPlayer = { id?: string; number: string; name: string; pos: string; card?: "amarelo" | "vermelho" | null; out?: string | null; in?: string | null };
 export type Lineup = { team: BoardTeam; formation: string; starters: LineupPlayer[]; bench: LineupPlayer[] };
 export type LiveRoundData = {
   competition: string;
@@ -1013,7 +1020,7 @@ export function parseShowMetadata(raw: string | undefined): ShowMetadata | null 
           competition: r.competition,
           matches: Array.isArray(r.matches) ? (r.matches as BoardMatch[]).slice(0, 20) : [],
           table: Array.isArray(r.table) ? (r.table as BoardGroup[]).slice(0, 2) : [],
-          alerts: Array.isArray(r.alerts) ? (r.alerts as RoundAlertData[]).slice(-8) : [],
+          alerts: Array.isArray(r.alerts) ? (r.alerts as RoundAlertData[]).slice(-12) : [],
           lineups: r.lineups && typeof r.lineups === "object" ? (r.lineups as LiveRoundData["lineups"]) : null,
           updatedAt: typeof r.updatedAt === "number" ? r.updatedAt : 0,
         };

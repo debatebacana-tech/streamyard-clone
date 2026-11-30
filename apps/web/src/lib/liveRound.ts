@@ -1,5 +1,5 @@
 import { competition, zoneColor } from "./competitions";
-import { fetchLineups, fetchMatches, fetchStandings } from "./football";
+import { fetchMatchDetail, fetchMatches, fetchStandings } from "./football";
 import type { BoardMatch, BoardRow, BoardTeam, LiveRoundData, RoundAlertData } from "./scene";
 
 // "Rodada ao vivo": while it runs for a program, the server follows the
@@ -13,7 +13,7 @@ const POLL_MS = 8_000;
 const MATCHES_MAX_AGE = 4_000;
 const TABLE_MAX_AGE = 60_000;
 const MAX_RUN_MS = 6 * 3600 * 1000;
-const KEEP_ALERTS = 8;
+const KEEP_ALERTS = 12;
 
 export type RoundAlert = RoundAlertData;
 export type LiveRound = LiveRoundData;
@@ -46,6 +46,8 @@ type State = {
   // Goals the director called by hand (seen on a faster feed) before the
   // source has them: shown until the source catches up.
   manual: Map<string, [number, number]>;
+  // Cards / substitutions already seen (null until the first poll: those are not alerted).
+  seenEvents: Set<string> | null;
   // Relegation zone at the last poll (null = first poll).
   z4: Set<string> | null;
   // Games each team had played before this round (learned before kickoff).
@@ -88,7 +90,7 @@ export function liveRoundStatus(slug: string): LiveRoundStatus {
 export function liveRoundOf(slug: string): LiveRound | null {
   const data = rounds.get(slug)?.data;
   if (!data) return null;
-  return { ...data, matches: data.matches.map((m) => ({ ...m, goals: undefined })) };
+  return { ...data, matches: data.matches.map((m) => ({ ...m, goals: undefined, reds: undefined })) };
 }
 
 export function startLiveRound(slug: string, input: { competition: string; from: string; to: string; sound: string | null }, onUpdate: (slug: string) => void): LiveRoundStatus {
@@ -104,6 +106,7 @@ export function startLiveRound(slug: string, input: { competition: string; from:
     generation: Math.random(),
     scores: new Map(),
     manual: new Map(),
+    seenEvents: null,
     z4: null,
     basePlayed: new Map(),
     onUpdate,
@@ -194,7 +197,39 @@ async function poll(st: State, generation: number) {
     data.matches = matches;
     // Lineups of the featured match: the first in progress, else the next to start.
     const featured = matches.find((m) => m.state === "in") ?? matches.find((m) => m.state === "pre") ?? matches[matches.length - 1];
-    if (featured?.id) data.lineups = await fetchLineups(st.competition, featured.id).catch(() => data.lineups ?? null);
+    const detail = featured?.id ? await fetchMatchDetail(st.competition, featured.id).catch(() => null) : null;
+    if (detail) data.lineups = detail.lineups;
+
+    // Cards and substitutions: every one in the featured game, red cards in the others.
+    const first = st.seenEvents === null;
+    const seenEvents = (st.seenEvents ??= new Set());
+    const fresh = (key: string) => {
+      if (seenEvents.has(key)) return false;
+      seenEvents.add(key);
+      return !first;
+    };
+    if (featured && detail) {
+      for (const e of detail.events) {
+        if (!fresh(`${featured.id}-${e.key}`)) continue;
+        const t = e.side === "home" ? featured.home : featured.away;
+        const team = { name: t.name, abbr: t.abbr, logo: t.logo, id: t.id };
+        pushAlert(
+          data,
+          e.kind === "cartao"
+            ? { id: `${featured.id}-${e.key}`, kind: "cartao", at: Date.now(), color: e.color ?? "amarelo", team, player: e.player, minute: e.minute }
+            : { id: `${featured.id}-${e.key}`, kind: "subst", at: Date.now(), team, playerIn: e.player, playerOut: e.playerOut, minute: e.minute },
+        );
+      }
+    }
+    for (const m of matches) {
+      if (!m.id || m.id === featured?.id) continue;
+      for (const r of m.reds ?? []) {
+        const key = `${m.id}-red-${r.minute}-${r.player}`;
+        if (!fresh(key)) continue;
+        const t = r.side === "home" ? m.home : m.away;
+        pushAlert(data, { id: key, kind: "cartao", at: Date.now(), color: "vermelho", team: { name: t.name, abbr: t.abbr, logo: t.logo, id: t.id }, player: r.player, minute: r.minute });
+      }
+    }
     const now = Date.now();
 
     // Hand-called goals the source has not caught up with yet.

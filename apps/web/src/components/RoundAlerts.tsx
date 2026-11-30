@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Board, BoardMatch, BoardRow, BoardTeam, Lineup, LiveRoundData, RoundAlertData } from "@/lib/scene";
+import type { Board, BoardMatch, BoardRow, BoardTeam, Lineup, LineupPlayer, LiveRoundData, RoundAlertData } from "@/lib/scene";
 import { LIME } from "./BoardScreen";
 import { playQuickSound, preloadSounds } from "./MediaLayer";
 import { CONDENSED, DISPLAY } from "./showStyle";
@@ -11,7 +11,7 @@ import { CONDENSED, DISPLAY } from "./showStyle";
 // banner at the top of the stream, one after the other, with the Gol Bacana
 // sound on the stream itself.
 
-const SHOW_MS = { gol: 7000, z4: 8000 };
+const SHOW_MS = { gol: 7000, z4: 8000, cartao: 5000, subst: 5000 };
 
 export function isLiveBoard(board: Board, round: LiveRoundData | null | undefined): boolean {
   return Boolean(round && round.competition === board.competition && (board.kind === "jogos" || board.kind === "tabela"));
@@ -158,6 +158,42 @@ function Z4Banner({ alert }: { alert: Extract<RoundAlertData, { kind: "z4" }> })
   );
 }
 
+// A card (yellow / red rectangle) or a substitution (green in, red out).
+function EventBanner({ alert }: { alert: Extract<RoundAlertData, { kind: "cartao" | "subst" }> }) {
+  const card = alert.kind === "cartao";
+  const red = card && alert.color === "vermelho";
+  return (
+    <div className="flex h-full items-center gap-3 rounded-xl px-4 shadow-[0_8px_30px_rgba(0,0,0,0.7)]" style={{ background: "#0c0c0c", border: `2px solid ${card ? (red ? "#ef4444" : "#facc15") : LIME}` }}>
+      {card ? (
+        <span className="h-12 w-9 shrink-0 rounded-[5px] shadow-[0_2px_8px_rgba(0,0,0,0.6)]" style={{ background: red ? "#ef4444" : "#facc15", transform: "rotate(-8deg)" }} />
+      ) : (
+        <span className="flex shrink-0 flex-col items-center leading-none" style={{ ...DISPLAY, fontSize: 26 }}>
+          <span className="text-[#22c55e]">▲</span>
+          <span className="text-[#ef4444]">▼</span>
+        </span>
+      )}
+      <Crest team={alert.team} size={44} />
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        <span className="uppercase" style={{ ...CONDENSED, fontWeight: 700, fontSize: 15, color: card ? (red ? "#ef4444" : "#facc15") : LIME, letterSpacing: "0.08em" }}>
+          {card ? (red ? "Cartão vermelho" : "Cartão amarelo") : "Substituição"} · {alert.team.abbr || alert.team.name}
+          {alert.minute && ` · ${alert.minute}`}
+        </span>
+        {card ? (
+          <span className="truncate text-white uppercase" style={{ ...CONDENSED, fontWeight: 700, fontSize: 26 }}>
+            {alert.player}
+          </span>
+        ) : (
+          <span className="truncate uppercase" style={{ ...CONDENSED, fontWeight: 700, fontSize: 22 }}>
+            <span className="text-[#22c55e]">▲ {alert.playerIn}</span>
+            <span className="text-white/40"> · </span>
+            <span className="text-[#ef4444]">▼ {alert.playerOut}</span>
+          </span>
+        )}
+      </span>
+    </div>
+  );
+}
+
 // badge: the corner score tag is on screen. Goals then grow out of the tag
 // (top-left) instead of dropping in at the top center, and the tag hides
 // while the goal is up.
@@ -221,6 +257,28 @@ export function RoundAlerts({
       </>
     );
   }
+  if (current.kind === "cartao" || current.kind === "subst") {
+    // Small banner: under the score tag when it is on, else at the top center.
+    const top = badge ? 22 + (badge.big ? 81 : 54) + 10 : 18;
+    return (
+      <>
+        {tag}
+        <div
+          key={current.id}
+          className="round-alert pointer-events-none absolute z-[57]"
+          style={{
+            top,
+            width: 560,
+            height: 76,
+            left: badge && !badge.center ? 24 : 640 - 280,
+            animationDuration: `${SHOW_MS[current.kind]}ms`,
+          }}
+        >
+          <EventBanner alert={current} />
+        </div>
+      </>
+    );
+  }
   return (
     <>
     {tag}
@@ -229,7 +287,7 @@ export function RoundAlerts({
       className="round-alert pointer-events-none absolute left-1/2 z-[57]"
       style={{ top: 18, width: 860, height: 132, marginLeft: -430, animationDuration: `${SHOW_MS[current.kind]}ms` }}
     >
-      {current.kind === "gol" ? <GoalBanner alert={current} /> : <Z4Banner alert={current} />}
+      {current.kind === "gol" ? <GoalBanner alert={current} /> : current.kind === "z4" ? <Z4Banner alert={current} /> : null}
     </div>
     </>
   );
@@ -465,6 +523,17 @@ export function ScoreBadge({
   );
 }
 
+// Card and substitution marks beside a player's name.
+function PlayerMarks({ p }: { p: LineupPlayer }) {
+  if (!p.card && !p.out) return null;
+  return (
+    <span className="flex shrink-0 items-center gap-1.5" style={CONDENSED}>
+      {p.card && <span className="inline-block h-4 w-3 rounded-[2px]" style={{ background: p.card === "vermelho" ? "#ef4444" : "#facc15" }} />}
+      {p.out && <span className="text-[13px] font-bold text-[#ef4444]">▼ {p.out}</span>}
+    </span>
+  );
+}
+
 // A team's lineup (ESPN, from the live round): crest, name and formation over
 // the eleven starters; the bench below when the box has room.
 export function LineupPanel({ lineup, rect, side }: { lineup: Lineup | null; rect: Rect; side?: "casa" | "fora" }) {
@@ -502,9 +571,10 @@ export function LineupPanel({ lineup, rect, side }: { lineup: Lineup | null; rec
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full tabular-nums text-black" style={{ ...DISPLAY, fontSize: 16, background: LIME }}>
                 {p.number}
               </span>
-              <span className="min-w-0 flex-1 truncate text-white uppercase" style={{ ...CONDENSED, fontWeight: 700, fontSize: Math.min(20, rowH * 0.5) }}>
+              <span className={`min-w-0 flex-1 truncate uppercase ${p.out ? "text-white/45" : "text-white"}`} style={{ ...CONDENSED, fontWeight: 700, fontSize: Math.min(20, rowH * 0.5) }}>
                 {p.name}
               </span>
+              <PlayerMarks p={p} />
               <span className="shrink-0 text-[13px] text-white/50" style={CONDENSED}>
                 {p.pos}
               </span>
@@ -517,8 +587,12 @@ export function LineupPanel({ lineup, rect, side }: { lineup: Lineup | null; rec
               </p>
               <div className="grid grid-cols-2 gap-x-2">
                 {bench.map((p, i) => (
-                  <span key={i} className="truncate text-[14px] leading-6 text-white/75 uppercase" style={CONDENSED}>
-                    {p.number} {p.name}
+                  <span key={i} className={`flex items-center gap-1 truncate text-[14px] leading-6 uppercase ${p.in ? "text-white" : "text-white/75"}`} style={CONDENSED}>
+                    {p.in && <span className="text-[#22c55e]">▲</span>}
+                    <span className="truncate">
+                      {p.number} {p.name}
+                    </span>
+                    {p.card && <span className="inline-block h-3 w-2 shrink-0 rounded-[2px]" style={{ background: p.card === "vermelho" ? "#ef4444" : "#facc15" }} />}
                   </span>
                 ))}
               </div>
