@@ -19,6 +19,36 @@ export type CustomSlot = { x: number; y: number; w: number; h: number; who: stri
 
 export const CUSTOM_PRESETS: { name: string; slots: CustomSlot[] }[] = [
   {
+    // Especial Brasileirão, during the game: the pitch (shared screen), up to
+    // six people beside it, the live table on the right and every score below.
+    name: "Especial: jogo + 6 + tabela",
+    slots: [
+      { x: 0.015, y: 0.14, w: 0.515, h: 0.6, who: null, name: "", source: "screen" },
+      { x: 0.545, y: 0.14, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
+      { x: 0.66, y: 0.14, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
+      { x: 0.545, y: 0.34, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
+      { x: 0.66, y: 0.34, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
+      { x: 0.545, y: 0.54, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
+      { x: 0.66, y: 0.54, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
+      { x: 0.775, y: 0.14, w: 0.21, h: 0.745, who: null, name: "", source: "tabela" },
+      { x: 0.015, y: 0.765, w: 0.745, h: 0.12, who: null, name: "", source: "placares" },
+    ],
+  },
+  {
+    // Especial Brasileirão, talk moments: the six people big, the live table and the scores.
+    name: "Especial: mesa 6 + tabela",
+    slots: [
+      { x: 0.015, y: 0.14, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
+      { x: 0.268, y: 0.14, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
+      { x: 0.521, y: 0.14, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
+      { x: 0.015, y: 0.455, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
+      { x: 0.268, y: 0.455, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
+      { x: 0.521, y: 0.455, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
+      { x: 0.775, y: 0.14, w: 0.21, h: 0.745, who: null, name: "", source: "tabela" },
+      { x: 0.015, y: 0.775, w: 0.745, h: 0.11, who: null, name: "", source: "placares" },
+    ],
+  },
+  {
     // Pitch (shared screen) in the middle, each team's lineup (from the live round) on a side,
     // with room on top for the centered score tag.
     name: "Campinho + escalações",

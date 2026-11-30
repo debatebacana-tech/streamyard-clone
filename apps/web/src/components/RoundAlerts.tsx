@@ -239,7 +239,6 @@ export function RoundAlerts({
 
 export const STRIP_H = 58;
 export const MINI_W = 300;
-const PAGE = 5;
 const PAGE_MS = 8000;
 
 function useTick(ms: number, active: boolean) {
@@ -311,6 +310,8 @@ export function RoundStrip({ matches, logo, rect }: { matches: BoardMatch[]; log
 }
 
 function ScoresStrip({ matches, logo, rect }: { matches: BoardMatch[]; logo: string | null; rect: Rect }) {
+  // Games per page: as many as fit at a readable size (5 on the full-width strip).
+  const PAGE = Math.max(2, Math.min(5, Math.floor((rect.width - Math.max(64, rect.height * 1.25) - 34) / 200)));
   const pages = Math.max(1, Math.ceil(matches.length / PAGE));
   const page = useTick(PAGE_MS, pages > 1) % pages;
   const shown = matches.slice(page * PAGE, page * PAGE + PAGE);
@@ -337,7 +338,7 @@ function ScoresStrip({ matches, logo, rect }: { matches: BoardMatch[]; logo: str
               {m.home.abbr}
             </span>
             <span className="flex flex-col items-center leading-none">
-              <span className="tabular-nums" style={{ ...DISPLAY, fontSize: 26, color: m.state === "pre" ? "#9a9a9a" : LIME }}>
+              <span className="whitespace-nowrap tabular-nums" style={{ ...DISPLAY, fontSize: 26, color: m.state === "pre" ? "#9a9a9a" : LIME }}>
                 {m.home.score === null ? "×" : `${m.home.score}-${m.away.score}`}
               </span>
               <span className={`text-[12px] font-bold ${m.state === "in" ? "text-red-500" : "text-neutral-400"}`} style={CONDENSED}>
