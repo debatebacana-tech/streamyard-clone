@@ -80,7 +80,7 @@ export function CustomLayoutPanel() {
   }
 
   function add() {
-    if (slots.length >= 9) return;
+    if (slots.length >= 12) return;
     const n = slots.length;
     commit([...slots, { x: snap(0.05 + (n % 4) * 0.05), y: snap(0.12 + (n % 4) * 0.05), w: 0.3, h: 0.3, who: null, name: "", source: "camera" }]);
     setSelected(n);
@@ -194,7 +194,7 @@ export function CustomLayoutPanel() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={add} disabled={slots.length >= 9} className="rounded-md bg-neutral-700 px-3 py-1.5 hover:bg-neutral-600 disabled:opacity-40">
+        <button onClick={add} disabled={slots.length >= 12} className="rounded-md bg-neutral-700 px-3 py-1.5 hover:bg-neutral-600 disabled:opacity-40">
           ＋ Janela
         </button>
         <button onClick={saveModel} className="rounded-md bg-[#DFFF00] px-3 py-1.5 font-semibold text-black">

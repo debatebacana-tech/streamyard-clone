@@ -54,7 +54,7 @@ export function readArrangement(monitor: HTMLElement): { slots: CustomSlot[]; ha
       source,
     });
   }
-  return slots.length ? { slots: slots.slice(0, 9), hadChat } : null;
+  return slots.length ? { slots: slots.slice(0, 12), hadChat } : null;
 }
 
 export function PreviewLayoutEditor({ onDone }: { onDone: () => void }) {

@@ -19,19 +19,22 @@ export type CustomSlot = { x: number; y: number; w: number; h: number; who: stri
 
 export const CUSTOM_PRESETS: { name: string; slots: CustomSlot[] }[] = [
   {
-    // Especial Brasileirão, during the game: the pitch (shared screen), up to
-    // six people beside it, the live table on the right and every score below.
+    // Especial Brasileirão, during the game (no GC, the whole screen): both
+    // lineups on the sides, the pitch (shared screen) with up to six people
+    // under it, the live table and every score.
     name: "Especial: jogo + 6 + tabela",
     slots: [
-      { x: 0.015, y: 0.14, w: 0.515, h: 0.6, who: null, name: "", source: "screen" },
-      { x: 0.545, y: 0.14, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
-      { x: 0.66, y: 0.14, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
-      { x: 0.545, y: 0.34, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
-      { x: 0.66, y: 0.34, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
-      { x: 0.545, y: 0.54, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
-      { x: 0.66, y: 0.54, w: 0.105, h: 0.19, who: null, name: "", source: "camera" },
-      { x: 0.775, y: 0.14, w: 0.21, h: 0.745, who: null, name: "", source: "tabela" },
-      { x: 0.015, y: 0.765, w: 0.745, h: 0.12, who: null, name: "", source: "placares" },
+      { x: 0.008, y: 0.13, w: 0.165, h: 0.85, who: null, name: "", source: "escalacao-casa" },
+      { x: 0.181, y: 0.13, w: 0.47, h: 0.45, who: null, name: "", source: "screen" },
+      { x: 0.181, y: 0.59, w: 0.151, h: 0.14, who: null, name: "", source: "camera" },
+      { x: 0.34, y: 0.59, w: 0.151, h: 0.14, who: null, name: "", source: "camera" },
+      { x: 0.499, y: 0.59, w: 0.151, h: 0.14, who: null, name: "", source: "camera" },
+      { x: 0.181, y: 0.738, w: 0.151, h: 0.14, who: null, name: "", source: "camera" },
+      { x: 0.34, y: 0.738, w: 0.151, h: 0.14, who: null, name: "", source: "camera" },
+      { x: 0.499, y: 0.738, w: 0.151, h: 0.14, who: null, name: "", source: "camera" },
+      { x: 0.659, y: 0.13, w: 0.165, h: 0.748, who: null, name: "", source: "tabela" },
+      { x: 0.181, y: 0.89, w: 0.643, h: 0.09, who: null, name: "", source: "placares" },
+      { x: 0.832, y: 0.13, w: 0.16, h: 0.85, who: null, name: "", source: "escalacao-fora" },
     ],
   },
   {
@@ -787,7 +790,7 @@ function kicks(value: unknown): Kick[] {
 }
 
 export function normalizeSlots(input: unknown[]): CustomSlot[] {
-  return input.slice(0, 9).map((raw) => {
+  return input.slice(0, 12).map((raw) => {
     const c = obj(raw);
     const w = num(c.w, 0.3, 0.05, 1);
     const h = num(c.h, 0.3, 0.05, 1);

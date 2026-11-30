@@ -427,7 +427,9 @@ export function MiniTable({ rows, title, logo, rect }: { rows: BoardRow[]; title
   // The table fills its whole box (no gap under it).
   const height = rect.height;
   const rowH = Math.floor((height - head - 4) / Math.max(1, rows.length));
-  const crest = Math.min(44, rowH - 14);
+  // Narrow column: smaller crest and the move arrow under the rank, so the names fit.
+  const narrow = rect.width < 280;
+  const crest = Math.min(narrow ? 30 : 44, rowH - 14);
   return (
     <div
       data-panel="tabela"
@@ -450,22 +452,27 @@ export function MiniTable({ rows, title, logo, rect }: { rows: BoardRow[]; title
           className="board-row flex min-h-0 flex-1 items-center gap-1.5 pr-2"
           style={{ background: i % 2 ? "#181818" : "#121212", borderLeft: `5px solid ${r.zone ?? "transparent"}`, animationDelay: `${i * 40}ms` }}
         >
-          <span className="w-[34px] text-center tabular-nums" style={{ ...DISPLAY, color: LIME, fontSize: Math.min(32, rowH * 0.55) }}>
+          <span className="flex w-[34px] shrink-0 flex-col items-center leading-none tabular-nums" style={{ ...DISPLAY, color: LIME, fontSize: Math.min(narrow ? 26 : 32, rowH * 0.55) }}>
             {r.rank}
+            {narrow && (r.move ?? 0) !== 0 && (
+              <span className="mt-0.5 text-[12px]" style={{ ...CONDENSED, fontWeight: 700, color: (r.move ?? 0) > 0 ? "#22c55e" : "#ef4444" }}>
+                {(r.move ?? 0) > 0 ? `▲${r.move}` : `▼${-(r.move ?? 0)}`}
+              </span>
+            )}
           </span>
-          <span className="w-[30px] text-center tabular-nums" style={{ ...CONDENSED, fontWeight: 700, fontSize: 15, color: (r.move ?? 0) > 0 ? "#22c55e" : (r.move ?? 0) < 0 ? "#ef4444" : "#6b6b6b" }}>
+          <span className={`${narrow ? "hidden" : ""} w-[30px] text-center tabular-nums`} style={{ ...CONDENSED, fontWeight: 700, fontSize: 15, color: (r.move ?? 0) > 0 ? "#22c55e" : (r.move ?? 0) < 0 ? "#ef4444" : "#6b6b6b" }}>
             {(r.move ?? 0) > 0 ? `▲${r.move}` : (r.move ?? 0) < 0 ? `▼${-(r.move ?? 0)}` : "–"}
           </span>
           <Crest team={r.team} size={crest} />
           <span className="min-w-0 flex-1 truncate text-white uppercase" style={{ ...CONDENSED, fontWeight: 700, fontSize: Math.min(20, rowH * 0.45) }}>
-            {r.team.name.length > 10 ? r.team.abbr || r.team.name : r.team.name}
+            {r.team.name.length > 10 || rect.width < 280 ? r.team.abbr || r.team.name : r.team.name}
           </span>
           {r.playing && (
             <span className="rounded px-1 tabular-nums text-white" style={{ ...CONDENSED, fontWeight: 700, fontSize: 15, background: "#b91c1c" }}>
               {r.playing}
             </span>
           )}
-          <span className="w-[36px] text-right tabular-nums" style={{ ...DISPLAY, color: LIME, fontSize: Math.min(32, rowH * 0.55) }}>
+          <span className="w-[34px] shrink-0 text-right tabular-nums" style={{ ...DISPLAY, color: LIME, fontSize: Math.min(narrow ? 28 : 32, rowH * 0.55) }}>
             {r.points}
           </span>
         </div>
