@@ -42,6 +42,7 @@ import { YoutubeLivePanel } from "./youtube";
 import { HotSoundsBar } from "./hotsounds";
 import { ChatTab } from "./chat";
 import { ChatDock } from "./chatdock";
+import { PreviewLayoutEditor, readArrangement } from "./previewEditor";
 import { RecordControl, RecordingsPanel } from "./recording";
 
 function clientId(): string {
@@ -128,7 +129,19 @@ function LiveControl({ slug }: { slug: string }) {
   );
 }
 
-function Monitor({ label, tone, children, className = "" }: { label: string; tone: "green" | "red"; children: React.ReactNode; className?: string }) {
+function Monitor({
+  label,
+  tone,
+  children,
+  className = "",
+  actions = null,
+}: {
+  label: string;
+  tone: "green" | "red";
+  children: React.ReactNode;
+  className?: string;
+  actions?: React.ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -147,9 +160,11 @@ function Monitor({ label, tone, children, className = "" }: { label: string; ton
         <span>
           {label} <span className="font-normal tracking-normal text-neutral-500">· arraste uma janela sobre outra para trocar</span>
         </span>
+        <span className="ml-auto" />
+        {actions}
         <button
           onClick={toggle}
-          className="ml-auto rounded border border-white/10 px-2 py-0.5 text-[11px] font-semibold tracking-normal text-neutral-300 hover:border-white/30 hover:text-white"
+          className="rounded border border-white/10 px-2 py-0.5 text-[11px] font-semibold tracking-normal text-neutral-300 hover:border-white/30 hover:text-white"
           title="Ver este monitor em tela cheia (Esc para sair)"
         >
           ⛶ Tela cheia
@@ -177,6 +192,17 @@ function Workspace() {
   const { scenes, direct, setDirect, sceneRequest, patch } = useDirector();
   const [cutting, setCutting] = useState(false);
   const pending = JSON.stringify(scenes.draft) !== JSON.stringify(scenes.live);
+  // Editing the preview's windows in place (see previewEditor.tsx).
+  const [editing, setEditing] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const startEdit = () => {
+    // A ready-made arrangement is turned into a drawn layout, as it looks now.
+    if (scenes.draft.layout !== "custom" && previewRef.current) {
+      const read = readArrangement(previewRef.current);
+      if (read) void patch({ layout: "custom", custom: read.slots, ...(read.hadChat ? { chat: { visible: false } } : {}) });
+    }
+    setEditing(true);
+  };
   // The chat column beside the air monitor (remembered in this browser).
   const [showChat, setShowChat] = useState(true);
   useEffect(() => {
@@ -200,12 +226,28 @@ function Workspace() {
           (a monitor turned upright): NO AR on top at full width, then PRÉVIA,
           CORTAR and the chat in the row below. */}
       <div className="flex items-stretch gap-3 portrait:flex-wrap">
-        <Monitor label="PRÉVIA" tone="green" className="portrait:order-2">
-          <ShowComposition
-            scene={scenes.draft}
-            emptyHint="Ninguém em cena — use “Pôr em cena” nos participantes"
-            onArrange={(p) => patch(p)}
-          />
+        <Monitor
+          label="PRÉVIA"
+          tone="green"
+          className="portrait:order-2"
+          actions={
+            <button
+              onClick={() => (editing ? setEditing(false) : startEdit())}
+              className={`rounded border px-2 py-0.5 text-[11px] font-semibold tracking-normal ${editing ? "border-[#DFFF00] bg-[#DFFF00] text-black" : "border-white/10 text-neutral-300 hover:border-white/30 hover:text-white"}`}
+              title="Mover e redimensionar os quadros direto na prévia"
+            >
+              ✎ Ajustar quadros
+            </button>
+          }
+        >
+          <div ref={previewRef} className="contents">
+            <ShowComposition
+              scene={scenes.draft}
+              emptyHint="Ninguém em cena — use “Pôr em cena” nos participantes"
+              onArrange={(p) => patch(p)}
+            />
+          </div>
+          {editing && <PreviewLayoutEditor onDone={() => setEditing(false)} />}
         </Monitor>
         <div className="flex w-28 shrink-0 flex-col items-center justify-center gap-2 portrait:order-3">
           <button

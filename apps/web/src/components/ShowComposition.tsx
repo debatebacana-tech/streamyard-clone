@@ -81,6 +81,7 @@ function ScaledCanvas({ children }: { children: ReactNode }) {
   return (
     <div ref={outer} className="relative h-full w-full overflow-hidden">
       <div
+        data-canvas
         className="absolute top-1/2 left-1/2 overflow-hidden"
         style={{ width: CANVAS_W, height: CANVAS_H, transform: `translate(-50%, -50%) scale(${scale})` }}
       >
@@ -179,6 +180,10 @@ function Tile({
   return (
     <div
       {...drag}
+      // Read by the preview's layout editor to turn what is on screen into windows.
+      data-who={trackRef.participant.identity}
+      data-name={trackRef.participant.name || ""}
+      data-src={isScreen ? "screen" : "camera"}
       className={`relative h-full w-full overflow-hidden bg-neutral-900 ${framed ? "rounded-2xl" : ""} ${swap ? "cursor-grab active:cursor-grabbing" : ""} ${over ? "outline outline-[6px] outline-[#aedf02]" : ""}`}
       style={framed ? { border: `5px solid ${FRAME}`, boxShadow: "0 8px 24px rgba(0,0,0,.45)" } : undefined}
     >
@@ -339,7 +344,7 @@ function CustomStage({ scene, stage, pool, branding, chat, round }: {
         if (slot.source === "tier") return <TierPanel key={`tier-${i}`} list={scene.tierList} rect={rect} />;
         if (slot.source === "escalacao-casa" || slot.source === "escalacao-fora") {
           const lineup = round?.lineups ? (slot.source === "escalacao-casa" ? round.lineups.home : round.lineups.away) : null;
-          return <LineupPanel key={`${slot.source}-${i}`} lineup={lineup} rect={rect} />;
+          return <LineupPanel key={`${slot.source}-${i}`} lineup={lineup} rect={rect} side={slot.source === "escalacao-casa" ? "casa" : "fora"} />;
         }
         const t = tracks[i];
         if (!t) return null;
@@ -1006,6 +1011,7 @@ function ChatPanel({
 }) {
   return (
     <div
+      data-panel="chat"
       className="chat-panel absolute flex flex-col overflow-hidden rounded-2xl shadow-2xl"
       style={{ ...(rect ?? { right: 24, top, bottom, width: CHAT_W }), background: "#f4f1ea", border: `5px solid ${FRAME}` }}
     >

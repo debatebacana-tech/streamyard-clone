@@ -268,7 +268,7 @@ function ScoresList({ matches, logo, rect }: { matches: BoardMatch[]; logo: stri
   const shown = matches.slice(page * perPage, page * perPage + perPage);
   const rowH = Math.min(64, Math.floor((rect.height - head - 4) / perPage));
   return (
-    <div className="absolute flex flex-col overflow-hidden rounded-xl shadow-[0_6px_24px_rgba(0,0,0,0.55)]" style={{ zIndex: 31, ...rect, background: "#0c0c0c", border: `2px solid ${LIME}` }}>
+    <div data-panel="placares" className="absolute flex flex-col overflow-hidden rounded-xl shadow-[0_6px_24px_rgba(0,0,0,0.55)]" style={{ zIndex: 31, ...rect, background: "#0c0c0c", border: `2px solid ${LIME}` }}>
       <div className="flex shrink-0 items-center gap-2 px-3" style={{ height: head, background: "#141414", borderBottom: `2px solid ${LIME}` }}>
         {logo && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -316,6 +316,7 @@ function ScoresStrip({ matches, logo, rect }: { matches: BoardMatch[]; logo: str
   const shown = matches.slice(page * PAGE, page * PAGE + PAGE);
   return (
     <div
+      data-panel="placares"
       className="absolute z-[31] flex overflow-hidden rounded-xl shadow-[0_6px_24px_rgba(0,0,0,0.55)]"
       style={{ zIndex: 31, ...rect, background: "#0c0c0c", border: `2px solid ${LIME}` }}
     >
@@ -370,6 +371,7 @@ export function MiniTable({ rows, title, logo, rect }: { rows: BoardRow[]; title
   const crest = Math.min(44, rowH - 14);
   return (
     <div
+      data-panel="tabela"
       className="absolute z-[31] flex flex-col overflow-hidden rounded-xl shadow-[0_6px_24px_rgba(0,0,0,0.55)]"
       style={{ zIndex: 31, ...rect, background: "#0c0c0c", border: `2px solid ${LIME}` }}
     >
@@ -464,13 +466,17 @@ export function ScoreBadge({
 
 // A team's lineup (ESPN, from the live round): crest, name and formation over
 // the eleven starters; the bench below when the box has room.
-export function LineupPanel({ lineup, rect }: { lineup: Lineup | null; rect: Rect }) {
+export function LineupPanel({ lineup, rect, side }: { lineup: Lineup | null; rect: Rect; side?: "casa" | "fora" }) {
   const head = 64;
   const benchRows = lineup ? Math.max(0, Math.floor((rect.height - head - 11 * 34 - 34) / 24)) : 0;
   const bench = lineup ? lineup.bench.slice(0, Math.min(benchRows * 2, lineup.bench.length)) : [];
   const rowH = lineup ? Math.min(44, Math.floor((rect.height - head - 6 - (bench.length ? 30 + Math.ceil(bench.length / 2) * 24 : 0)) / 11)) : 0;
   return (
-    <div className="absolute flex flex-col overflow-hidden rounded-xl shadow-[0_6px_24px_rgba(0,0,0,0.55)]" style={{ zIndex: 31, ...rect, background: "#0c0c0c", border: `2px solid ${LIME}` }}>
+    <div
+      data-panel={side ? `escalacao-${side}` : undefined}
+      className="absolute flex flex-col overflow-hidden rounded-xl shadow-[0_6px_24px_rgba(0,0,0,0.55)]"
+      style={{ zIndex: 31, ...rect, background: "#0c0c0c", border: `2px solid ${LIME}` }}
+    >
       {!lineup ? (
         <div className="flex flex-1 items-center justify-center p-4 text-center text-white/60 uppercase" style={{ ...CONDENSED, fontWeight: 700, fontSize: 20 }}>
           Escalação ainda não divulgada

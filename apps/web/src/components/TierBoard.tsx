@@ -154,7 +154,7 @@ export function TierPanel({
   const width = rect?.width ?? TIER_W;
   const style: CSSProperties = rect ?? { left: 24, top, width: TIER_W, height };
   return (
-    <div className="chat-panel absolute flex flex-col overflow-hidden rounded-2xl p-2.5" style={{ ...style, background: "rgba(5,5,5,0.88)", border: `2px solid ${LIME}` }}>
+    <div data-panel="tier" className="chat-panel absolute flex flex-col overflow-hidden rounded-2xl p-2.5" style={{ ...style, background: "rgba(5,5,5,0.88)", border: `2px solid ${LIME}` }}>
       <div className="flex items-baseline gap-3 px-1 pb-2">
         <span className="text-[15px] text-white/70 uppercase" style={{ ...CONDENSED, fontWeight: 700, letterSpacing: "0.3em" }}>
           Tier list
