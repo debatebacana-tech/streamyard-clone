@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CustomSlot, Scene, SlotSource } from "@/lib/scene";
 import { useDirector } from "./context";
 
@@ -99,6 +99,63 @@ export function PreviewLayoutEditor({ onDone }: { onDone: () => void }) {
     setSelected(null);
   }
 
+  // Keyboard while editing: Ctrl+C / Ctrl+V duplicates the selected window
+  // (same size, a bit offset; a person's window takes the next in line),
+  // Delete / Backspace removes it, arrows nudge it. Handled before the
+  // studio's own shortcuts, which then don't fire.
+  const clipboard = useRef<CustomSlot | null>(null);
+  const latest = useRef({ slots, selected });
+  useEffect(() => {
+    latest.current = { slots, selected };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      const { slots: all, selected: sel } = latest.current;
+      const ctrl = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      let next: CustomSlot[] | null = null;
+      let pick: number | null = sel;
+      if (ctrl && key === "c" && sel !== null && all[sel]) {
+        clipboard.current = all[sel];
+      } else if (ctrl && key === "v" && clipboard.current) {
+        if (all.length >= 12) return;
+        const c = clipboard.current;
+        const person = c.source === "camera" || c.source === "screen";
+        const copy: CustomSlot = {
+          ...c,
+          x: snap(clamp(c.x + 0.03, 0, 1 - c.w)),
+          y: snap(clamp(c.y + 0.03, 0, 1 - c.h)),
+          who: person ? null : c.who,
+          name: person ? "" : c.name,
+        };
+        clipboard.current = copy;
+        next = [...all, copy];
+        pick = next.length - 1;
+      } else if ((e.key === "Delete" || e.key === "Backspace") && sel !== null && all[sel]) {
+        next = all.filter((_, j) => j !== sel);
+        pick = null;
+      } else if (e.key.startsWith("Arrow") && sel !== null && all[sel]) {
+        const step = e.shiftKey ? 0.02 : 0.005;
+        const sl = all[sel];
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        next = all.map((x, j) => (j === sel ? { ...sl, x: snap(clamp(sl.x + dx, 0, 1 - sl.w)), y: snap(clamp(sl.y + dy, 0, 1 - sl.h)) } : x));
+      } else if (e.key === "Escape") {
+        onDone();
+      } else {
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (next) void patch({ layout: "custom", custom: next });
+      setSelected(pick);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [patch, onDone]);
+
   const label = (s: CustomSlot) => PANEL_LABEL[s.source] ?? `${s.name || "Próximo da fila"}${s.source === "screen" ? " · tela" : ""}`;
 
   return (
@@ -143,7 +200,9 @@ export function PreviewLayoutEditor({ onDone }: { onDone: () => void }) {
         </div>
       ))}
       <div className="absolute bottom-2 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-black/85 px-3 py-1.5 text-xs text-white">
-        <span className="text-neutral-300">Arraste para mover · canto colorido muda o tamanho · CORTAR leva ao ar</span>
+        <span className="text-neutral-300">
+          Arraste para mover · canto colorido muda o tamanho · <b>Ctrl+C / Ctrl+V</b> duplica · <b>Delete</b> apaga · setas ajustam · CORTAR leva ao ar
+        </span>
         <button onPointerDown={(e) => e.stopPropagation()} onClick={onDone} className="rounded bg-[#DFFF00] px-2.5 py-1 font-bold text-black">
           Pronto
         </button>
