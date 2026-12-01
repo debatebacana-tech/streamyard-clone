@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CustomSlot, Scene, SlotSource } from "@/lib/scene";
 import { useDirector } from "./context";
 
@@ -65,6 +65,17 @@ export function PreviewLayoutEditor({ onDone }: { onDone: () => void }) {
   const [moving, setMoving] = useState<CustomSlot[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const slots = moving ?? draft.custom;
+  // Undo / redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) of the changes made here.
+  const past = useRef<CustomSlot[][]>([]);
+  const future = useRef<CustomSlot[][]>([]);
+  const apply = useCallback(
+    (next: CustomSlot[], from: CustomSlot[]) => {
+      past.current = [...past.current, from].slice(-50);
+      future.current = [];
+      void patch({ layout: "custom", custom: next });
+    },
+    [patch],
+  );
 
   function onPointerDown(e: React.PointerEvent, index: number, mode: Drag["mode"]) {
     e.preventDefault();
@@ -92,10 +103,13 @@ export function PreviewLayoutEditor({ onDone }: { onDone: () => void }) {
     drag.current = null;
     const next = moving ?? slots;
     setMoving(null);
-    void patch({ layout: "custom", custom: next });
+    apply(next, draft.custom);
   }
   function remove(i: number) {
-    void patch({ layout: "custom", custom: slots.filter((_, j) => j !== i) });
+    apply(
+      slots.filter((_, j) => j !== i),
+      slots,
+    );
     setSelected(null);
   }
 
@@ -117,6 +131,23 @@ export function PreviewLayoutEditor({ onDone }: { onDone: () => void }) {
       const key = e.key.toLowerCase();
       let next: CustomSlot[] | null = null;
       let pick: number | null = sel;
+      if (ctrl && (key === "z" || key === "y")) {
+        const redo = key === "y" || e.shiftKey;
+        const from = redo ? future.current : past.current;
+        const to = redo ? past.current : future.current;
+        const target = from.pop();
+        if (!target) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        to.push(all);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        void patch({ layout: "custom", custom: target });
+        setSelected(null);
+        return;
+      }
       if (ctrl && key === "c" && sel !== null && all[sel]) {
         clipboard.current = all[sel];
       } else if (ctrl && key === "v" && clipboard.current) {
@@ -149,12 +180,12 @@ export function PreviewLayoutEditor({ onDone }: { onDone: () => void }) {
       }
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (next) void patch({ layout: "custom", custom: next });
+      if (next) apply(next, all);
       setSelected(pick);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [patch, onDone]);
+  }, [patch, onDone, apply]);
 
   const label = (s: CustomSlot) => PANEL_LABEL[s.source] ?? `${s.name || "Próximo da fila"}${s.source === "screen" ? " · tela" : ""}`;
 
@@ -201,7 +232,7 @@ export function PreviewLayoutEditor({ onDone }: { onDone: () => void }) {
       ))}
       <div className="absolute bottom-2 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-black/85 px-3 py-1.5 text-xs text-white">
         <span className="text-neutral-300">
-          Arraste para mover · canto colorido muda o tamanho · <b>Ctrl+C / Ctrl+V</b> duplica · <b>Delete</b> apaga · setas ajustam · CORTAR leva ao ar
+          Arraste para mover · canto colorido muda o tamanho · <b>Ctrl+C / Ctrl+V</b> duplica · <b>Delete</b> apaga · <b>Ctrl+Z</b> desfaz · setas ajustam · CORTAR leva ao ar
         </span>
         <button onPointerDown={(e) => e.stopPropagation()} onClick={onDone} className="rounded bg-[#DFFF00] px-2.5 py-1 font-bold text-black">
           Pronto
