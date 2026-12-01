@@ -38,17 +38,33 @@ export const CUSTOM_PRESETS: { name: string; slots: CustomSlot[] }[] = [
     ],
   },
   {
-    // Especial Brasileirão, talk moments: the six people big, the live table and the scores.
+    // Especial Brasileirão, during the game without lineups (no GC): the pitch
+    // big, six people beside it, the live table and every score at the bottom.
+    name: "Especial: jogo + 6 + tabela (sem escalações)",
+    slots: [
+      { x: 0.015, y: 0.13, w: 0.515, h: 0.69, who: null, name: "", source: "screen" },
+      { x: 0.545, y: 0.13, w: 0.105, h: 0.215, who: null, name: "", source: "camera" },
+      { x: 0.66, y: 0.13, w: 0.105, h: 0.215, who: null, name: "", source: "camera" },
+      { x: 0.545, y: 0.36, w: 0.105, h: 0.215, who: null, name: "", source: "camera" },
+      { x: 0.66, y: 0.36, w: 0.105, h: 0.215, who: null, name: "", source: "camera" },
+      { x: 0.545, y: 0.59, w: 0.105, h: 0.215, who: null, name: "", source: "camera" },
+      { x: 0.66, y: 0.59, w: 0.105, h: 0.215, who: null, name: "", source: "camera" },
+      { x: 0.775, y: 0.13, w: 0.21, h: 0.69, who: null, name: "", source: "tabela" },
+      { x: 0.015, y: 0.835, w: 0.97, h: 0.14, who: null, name: "", source: "placares" },
+    ],
+  },
+  {
+    // Especial Brasileirão, talk moments (no GC): the six people big, the live table and the scores.
     name: "Especial: mesa 6 + tabela",
     slots: [
-      { x: 0.015, y: 0.14, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
-      { x: 0.268, y: 0.14, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
-      { x: 0.521, y: 0.14, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
-      { x: 0.015, y: 0.455, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
-      { x: 0.268, y: 0.455, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
-      { x: 0.521, y: 0.455, w: 0.243, h: 0.3, who: null, name: "", source: "camera" },
-      { x: 0.775, y: 0.14, w: 0.21, h: 0.745, who: null, name: "", source: "tabela" },
-      { x: 0.015, y: 0.775, w: 0.745, h: 0.11, who: null, name: "", source: "placares" },
+      { x: 0.015, y: 0.13, w: 0.243, h: 0.33, who: null, name: "", source: "camera" },
+      { x: 0.268, y: 0.13, w: 0.243, h: 0.33, who: null, name: "", source: "camera" },
+      { x: 0.521, y: 0.13, w: 0.243, h: 0.33, who: null, name: "", source: "camera" },
+      { x: 0.015, y: 0.47, w: 0.243, h: 0.33, who: null, name: "", source: "camera" },
+      { x: 0.268, y: 0.47, w: 0.243, h: 0.33, who: null, name: "", source: "camera" },
+      { x: 0.521, y: 0.47, w: 0.243, h: 0.33, who: null, name: "", source: "camera" },
+      { x: 0.775, y: 0.13, w: 0.21, h: 0.67, who: null, name: "", source: "tabela" },
+      { x: 0.015, y: 0.815, w: 0.97, h: 0.16, who: null, name: "", source: "placares" },
     ],
   },
   {
