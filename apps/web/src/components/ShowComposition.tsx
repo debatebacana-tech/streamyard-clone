@@ -321,6 +321,55 @@ export function resolveCustom(scene: Scene, stage: TrackReferenceOrPlaceholder[]
   });
 }
 
+// Someone dropped out (or is missing): the people still there share the whole
+// area of the camera windows in an even grid, so no hole is left; when they
+// come back, the drawn layout returns. Only when that area is free of other
+// windows (pitch, table...), otherwise the empty window just stays empty.
+export function reflowCameras(slots: CustomSlot[], tracks: (TrackReferenceOrPlaceholder | null)[]): CustomSlot[] {
+  const cams = slots.map((s, i) => i).filter((i) => slots[i].source === "camera");
+  const present = cams.filter((i) => tracks[i]);
+  if (present.length === 0 || present.length === cams.length) return slots;
+  const left = Math.min(...cams.map((i) => slots[i].x));
+  const top = Math.min(...cams.map((i) => slots[i].y));
+  const right = Math.max(...cams.map((i) => slots[i].x + slots[i].w));
+  const bottom = Math.max(...cams.map((i) => slots[i].y + slots[i].h));
+  const overlaps = slots.some(
+    (s) => s.source !== "camera" && s.x < right - 0.005 && s.x + s.w > left + 0.005 && s.y < bottom - 0.005 && s.y + s.h > top + 0.005,
+  );
+  if (overlaps) return slots;
+  // The grid with the biggest tiles (camera tiles look best about 4:3).
+  const W = (right - left) * CANVAS_W;
+  const H = (bottom - top) * CANVAS_H;
+  const gap = 12;
+  const n = present.length;
+  let best = { cols: 1, rows: n, size: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const tw = (W - gap * (cols - 1)) / cols;
+    const th = (H - gap * (rows - 1)) / rows;
+    const size = Math.min(tw / 1.33, th);
+    if (size > best.size) best = { cols, rows, size };
+  }
+  const tw = (W - gap * (best.cols - 1)) / best.cols;
+  const th = (H - gap * (best.rows - 1)) / best.rows;
+  const next = [...slots];
+  present.forEach((idx, k) => {
+    const r = Math.floor(k / best.cols);
+    const inRow = r === best.rows - 1 ? n - r * best.cols : best.cols;
+    // A shorter last row is centered.
+    const offset = ((best.cols - inRow) * (tw + gap)) / 2;
+    const c = k % best.cols;
+    next[idx] = {
+      ...slots[idx],
+      x: left + (offset + c * (tw + gap)) / CANVAS_W,
+      y: top + (r * (th + gap)) / CANVAS_H,
+      w: tw / CANVAS_W,
+      h: th / CANVAS_H,
+    };
+  });
+  return next;
+}
+
 function CustomStage({ scene, stage, pool, branding, chat, round }: {
   scene: Scene;
   stage: TrackReferenceOrPlaceholder[];
@@ -330,9 +379,10 @@ function CustomStage({ scene, stage, pool, branding, chat, round }: {
   round: LiveRoundData | null;
 }) {
   const tracks = resolveCustom(scene, stage, pool);
+  const slots = reflowCameras(scene.custom, tracks);
   return (
     <>
-      {scene.custom.map((slot, i) => {
+      {slots.map((slot, i) => {
         const rect = { left: slot.x * CANVAS_W, top: slot.y * CANVAS_H, width: slot.w * CANVAS_W, height: slot.h * CANVAS_H, zIndex: i + 1 };
         if (slot.source === "chat") return <ChatPanel key={`chat-${i}`} messages={chat} branding={branding} rect={rect} />;
         if (slot.source === "tabela") {
