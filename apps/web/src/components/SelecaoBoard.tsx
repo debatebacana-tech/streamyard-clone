@@ -42,20 +42,38 @@ function Badge({ logo, size }: { logo: string | null; size: number }) {
 function Pitch({ sel, width, height }: { sel: Selecao; width: number; height: number }) {
   const spots = FORMATIONS[sel.formation];
   const line = "rgba(255,255,255,0.55)";
-  const crest = Math.round(Math.min(width / 7.5, height / 9.5));
+  // A box wider than tall gets the pitch lying down (own goal on the left).
+  const lying = width > height * 1.1;
+  const long = lying ? width : height;
+  const short = lying ? height : width;
+  const crest = Math.round(Math.min(short / 7.5, long / 9.5));
   const nameSize = Math.max(12, Math.round(crest * 0.34));
-  const stripes = "repeating-linear-gradient(180deg, #1f6b2c 0 8.33%, #237633 8.33% 16.66%)";
+  const stripes = `repeating-linear-gradient(${lying ? 90 : 180}deg, #1f6b2c 0 8.33%, #237633 8.33% 16.66%)`;
   const abs = (style: CSSProperties): CSSProperties => ({ position: "absolute", ...style });
+  const b = `2px solid ${line}`;
   return (
     <div className="relative overflow-hidden rounded-xl" style={{ width, height, background: stripes, border: `3px solid ${LIME}` }}>
       {/* Lines */}
-      <div style={abs({ inset: 10, border: `2px solid ${line}` })} />
-      <div style={abs({ left: 10, right: 10, top: "50%", height: 2, background: line })} />
-      <div style={abs({ left: "50%", top: "50%", width: width * 0.26, height: width * 0.26, transform: "translate(-50%,-50%)", border: `2px solid ${line}`, borderRadius: "50%" })} />
-      <div style={abs({ left: "22%", right: "22%", bottom: 10, height: "15%", border: `2px solid ${line}`, borderBottom: "none" })} />
-      <div style={abs({ left: "36%", right: "36%", bottom: 10, height: "6%", border: `2px solid ${line}`, borderBottom: "none" })} />
-      <div style={abs({ left: "22%", right: "22%", top: 10, height: "15%", border: `2px solid ${line}`, borderTop: "none" })} />
-      <div style={abs({ left: "36%", right: "36%", top: 10, height: "6%", border: `2px solid ${line}`, borderTop: "none" })} />
+      <div style={abs({ inset: 10, border: b })} />
+      {lying ? (
+        <>
+          <div style={abs({ top: 10, bottom: 10, left: "50%", width: 2, background: line })} />
+          <div style={abs({ left: "50%", top: "50%", width: height * 0.26, height: height * 0.26, transform: "translate(-50%,-50%)", border: b, borderRadius: "50%" })} />
+          <div style={abs({ top: "22%", bottom: "22%", left: 10, width: "15%", border: b, borderLeft: "none" })} />
+          <div style={abs({ top: "36%", bottom: "36%", left: 10, width: "6%", border: b, borderLeft: "none" })} />
+          <div style={abs({ top: "22%", bottom: "22%", right: 10, width: "15%", border: b, borderRight: "none" })} />
+          <div style={abs({ top: "36%", bottom: "36%", right: 10, width: "6%", border: b, borderRight: "none" })} />
+        </>
+      ) : (
+        <>
+          <div style={abs({ left: 10, right: 10, top: "50%", height: 2, background: line })} />
+          <div style={abs({ left: "50%", top: "50%", width: width * 0.26, height: width * 0.26, transform: "translate(-50%,-50%)", border: b, borderRadius: "50%" })} />
+          <div style={abs({ left: "22%", right: "22%", bottom: 10, height: "15%", border: b, borderBottom: "none" })} />
+          <div style={abs({ left: "36%", right: "36%", bottom: 10, height: "6%", border: b, borderBottom: "none" })} />
+          <div style={abs({ left: "22%", right: "22%", top: 10, height: "15%", border: b, borderTop: "none" })} />
+          <div style={abs({ left: "36%", right: "36%", top: 10, height: "6%", border: b, borderTop: "none" })} />
+        </>
+      )}
       {spots.map((spot, i) => {
         const p = sel.picks[i] ?? null;
         const voting = sel.voting === spot.group && !p;
@@ -63,7 +81,7 @@ function Pitch({ sel, width, height }: { sel: Selecao; width: number; height: nu
           <div
             key={`${i}-${p?.name ?? ""}`}
             className={`absolute flex flex-col items-center ${p ? "selecao-pick" : ""}`}
-            style={{ left: `${spot.x}%`, top: `${spot.y}%`, transform: "translate(-50%,-50%)", width: crest * 2.2 }}
+            style={{ left: `${lying ? 100 - spot.y : spot.x}%`, top: `${lying ? spot.x : spot.y}%`, transform: "translate(-50%,-50%)", width: crest * 2.2 }}
           >
             {p ? (
               <Face p={p} size={crest} />
@@ -104,7 +122,14 @@ function Candidates({ sel, width, height }: { sel: Selecao; width: number; heigh
   if (!group) return null;
   const picked = new Set(sel.picks.filter((p): p is SelecaoPlayer => Boolean(p)).map((p) => `${p.name}|${p.team}`));
   const head = 54;
-  const rowH = Math.min(60, Math.floor((height - head - 8) / Math.max(1, list.length)));
+  // As many columns as needed to keep every name readable (rows at least 36 px).
+  const avail = height - head - 8;
+  const fit = Math.max(1, Math.floor(avail / 36));
+  const cols = Math.min(4, Math.max(1, Math.ceil(list.length / fit), width > 700 && list.length > 8 ? 2 : 1));
+  const perCol = Math.max(1, Math.ceil(list.length / cols));
+  const rowH = Math.min(60, Math.floor(avail / perCol));
+  // Short rows: one line (name), bigger than it would scale to.
+  const compact = rowH < 46 || cols > 2;
   return (
     <div className="flex flex-col overflow-hidden rounded-xl" style={{ width, height, background: "#0c0c0c", border: `3px solid ${LIME}` }}>
       <div className="flex shrink-0 items-center gap-2 px-4" style={{ height: head, background: "#141414", borderBottom: `2px solid ${LIME}` }}>
@@ -120,20 +145,21 @@ function Candidates({ sel, width, height }: { sel: Selecao; width: number; heigh
           Sem candidatos ainda
         </p>
       )}
+      <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoFlow: "column", gridTemplateRows: `repeat(${perCol}, ${rowH}px)` }}>
       {list.map((p, i) => {
         const chosen = picked.has(`${p.name}|${p.team}`);
         return (
           <div
             key={`${p.name}-${i}`}
-            className="board-row flex shrink-0 items-center gap-3 px-4"
+            className={`board-row flex shrink-0 items-center ${compact ? "gap-2 px-2" : "gap-3 px-4"}`}
             style={{ height: rowH, background: chosen ? "rgba(223,255,0,0.16)" : i % 2 ? "#181818" : "#121212", animationDelay: `${i * 60}ms` }}
           >
-            <Face p={p} size={Math.min(46, rowH - 12)} />
+            <Face p={p} size={compact ? Math.min(28, rowH - 8) : Math.min(46, rowH - 12)} />
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
-              <span className="truncate text-white uppercase" style={{ ...CONDENSED, fontWeight: 700, fontSize: Math.min(26, rowH * 0.42) }}>
+              <span className="truncate text-white uppercase" style={{ ...CONDENSED, fontWeight: 700, fontSize: compact ? Math.min(19, rowH * 0.55) : Math.min(26, rowH * 0.42) }}>
                 {p.name}
               </span>
-              {(p.team || p.info) && (
+              {!compact && (p.team || p.info) && (
                 <span className="truncate text-white/55 uppercase" style={{ ...CONDENSED, fontWeight: 600, fontSize: Math.min(15, rowH * 0.26) }}>
                   {p.team}
                   {p.info && <span style={{ color: LIME }}> · {p.info}</span>}
@@ -141,13 +167,14 @@ function Candidates({ sel, width, height }: { sel: Selecao; width: number; heigh
               )}
             </span>
             {chosen && (
-              <span className="rounded px-2 py-0.5 text-black uppercase" style={{ ...CONDENSED, fontWeight: 700, fontSize: 14, background: LIME }}>
-                ✓ Eleito
+              <span className="shrink-0 rounded px-1.5 py-0.5 text-black uppercase" style={{ ...CONDENSED, fontWeight: 700, fontSize: compact ? 12 : 14, background: LIME }}>
+                {compact ? "✓" : "✓ Eleito"}
               </span>
             )}
           </div>
         );
       })}
+      </div>
     </div>
   );
 }
@@ -165,7 +192,8 @@ export function SelecaoBoard({ sel, rect }: { sel: Selecao; rect: Rect }) {
     pitchW = Math.min(rect.width * 0.58, pitchH * 0.78);
   } else if (listOn) {
     pitchW = rect.width;
-    pitchH = Math.min(rect.height * 0.62, pitchW * 1.25);
+    const n = sel.voting ? sel.candidates[sel.voting].length : 0;
+    pitchH = Math.min(rect.height * (n > 10 ? 0.45 : n > 6 ? 0.52 : 0.62), pitchW * 1.25);
   } else {
     pitchH = rect.height;
     pitchW = Math.min(rect.width, pitchH * 0.78);
