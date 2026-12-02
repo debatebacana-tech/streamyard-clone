@@ -204,7 +204,7 @@ export function RoundAlerts({
 }: {
   alerts: RoundAlertData[];
   withSound: boolean;
-  badge?: { matches: BoardMatch[]; logo: string | null; big?: boolean; center?: boolean } | null;
+  badge?: { matches: BoardMatch[]; logo: string | null; big?: boolean; center?: boolean; featuredId?: string | null } | null;
 }) {
   const soundKey = [...new Set(alerts.map((a) => (a.kind === "gol" ? a.sound : null)).filter((u): u is string => Boolean(u)))].join("|");
   useEffect(() => {
@@ -230,7 +230,7 @@ export function RoundAlerts({
     return () => clearTimeout(id);
   }, [current, withSound]);
 
-  const tag = badge && badge.matches.length > 0 ? <ScoreBadge matches={badge.matches} logo={badge.logo} big={badge.big} center={badge.center} /> : null;
+  const tag = badge && badge.matches.length > 0 ? <ScoreBadge matches={badge.matches} logo={badge.logo} big={badge.big} center={badge.center} featuredId={badge.featuredId} /> : null;
   if (!current) return tag;
   if (badge && current.kind === "gol") {
     // The tag flashes first, then the goal grows out of it and folds back in.
@@ -488,14 +488,18 @@ export function ScoreBadge({
   logo,
   big = false,
   center = false,
+  featuredId = null,
 }: {
   matches: BoardMatch[];
   logo: string | null;
   big?: boolean;
   center?: boolean;
+  featuredId?: string | null;
 }) {
+  // The game chosen in the panel, when there is one; else the games in progress.
+  const chosen = featuredId ? matches.find((m) => m.id === featuredId) : undefined;
   const live = matches.filter((m) => m.state === "in");
-  const pool = live.length ? live : matches.filter((m) => m.state === "post").slice(-1).concat(matches.filter((m) => m.state === "pre").slice(0, 1)).slice(0, 1);
+  const pool = chosen ? [chosen] : live.length ? live : matches.filter((m) => m.state === "post").slice(-1).concat(matches.filter((m) => m.state === "pre").slice(0, 1)).slice(0, 1);
   const i = useTick(6000, pool.length > 1) % Math.max(1, pool.length);
   const m = pool[i];
   if (!m) return null;

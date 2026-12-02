@@ -53,6 +53,7 @@ type RoundStatus = {
   finished: number;
   error: string | null;
   games: { id: string; home: string; away: string; score: [number, number] | null; state: "pre" | "in" | "post"; manual: boolean }[];
+  featuredId: string | null;
 };
 
 // Live round: the server follows the matches by itself; the screens update and
@@ -217,6 +218,19 @@ function LiveRoundBox({
             )}
           </p>
           {status?.error && <p className="text-xs text-amber-400">{status.error}</p>}
+          {(status?.games.length ?? 0) > 1 && (
+            <label className="flex flex-wrap items-center gap-2 text-xs text-neutral-300">
+              <span className="font-semibold">Jogo das escalações, cartões e substituições:</span>
+              <select className={input} value={status?.featuredId ?? ""} onChange={(e) => act({ action: "feature", match: e.target.value })}>
+                <option value="">Automático (o primeiro em andamento)</option>
+                {(status?.games ?? []).map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.home} x {g.away}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {(status?.games ?? []).some((g) => g.state !== "post") && (
             <div className="space-y-1 rounded-md bg-neutral-900 p-2">
               <p className="text-xs font-semibold text-neutral-300">⚽ Gol agora (viu no campinho? clique: o aviso entra na hora; quando a ESPN confirmar, não repete)</p>

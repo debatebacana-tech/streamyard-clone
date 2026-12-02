@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { hostProgram } from "@/lib/hostProgram";
-import { liveRoundStatus, manualGoal, startLiveRound, stopLiveRound, testGoalAlert, undoManualGoal } from "@/lib/liveRound";
+import { liveRoundStatus, manualGoal, setFeatured, startLiveRound, stopLiveRound, testGoalAlert, undoManualGoal } from "@/lib/liveRound";
 import { configOf, getProgram, listPrograms, syncProgramRoom } from "@/lib/programs";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -55,6 +55,10 @@ export async function POST(request: Request, { params }: Params) {
   }
   if (body?.action === "stop") {
     stopLiveRound(program.slug);
+    return NextResponse.json({ status: liveRoundStatus(program.slug) });
+  }
+  if (body?.action === "feature") {
+    setFeatured(program.slug, typeof body.match === "string" && body.match ? body.match : null);
     return NextResponse.json({ status: liveRoundStatus(program.slug) });
   }
   if (body?.action === "goal" && typeof body.match === "string" && (body.side === "home" || body.side === "away")) {

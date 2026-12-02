@@ -632,6 +632,8 @@ export type LiveRoundData = {
   updatedAt: number;
   // Lineups of the featured match (the first in progress, else the next one).
   lineups?: { home: Lineup; away: Lineup } | null;
+  // The game chosen in the director's panel (the score tag shows only it).
+  featuredId?: string | null;
 };
 
 const DEFAULT_TEAM: Team = { name: "", score: 0, crestUrl: null, color: "#1E3A8A", redCards: 0 };
@@ -1171,6 +1173,7 @@ export function parseShowMetadata(raw: string | undefined): ShowMetadata | null 
           table: Array.isArray(r.table) ? (r.table as BoardGroup[]).slice(0, 2) : [],
           alerts: Array.isArray(r.alerts) ? (r.alerts as RoundAlertData[]).slice(-12) : [],
           lineups: r.lineups && typeof r.lineups === "object" ? (r.lineups as LiveRoundData["lineups"]) : null,
+          featuredId: typeof r.featuredId === "string" ? r.featuredId : null,
           updatedAt: typeof r.updatedAt === "number" ? r.updatedAt : 0,
         };
       })(),

@@ -28,6 +28,7 @@ export type LiveRoundStatus = {
   finished: number;
   error: string | null;
   games: { id: string; home: string; away: string; score: [number, number] | null; state: BoardMatch["state"]; manual: boolean }[];
+  featuredId: string | null;
 };
 
 type State = {
@@ -48,6 +49,8 @@ type State = {
   manual: Map<string, [number, number]>;
   // Cards / substitutions already seen (null until the first poll: those are not alerted).
   seenEvents: Set<string> | null;
+  // The game chosen for lineups, cards and substitutions (null = automatic).
+  featuredId: string | null;
   // Relegation zone at the last poll (null = first poll).
   z4: Set<string> | null;
   // Games each team had played before this round (learned before kickoff).
@@ -62,7 +65,7 @@ const key = (t: BoardTeam) => t.id || t.name;
 
 export function liveRoundStatus(slug: string): LiveRoundStatus {
   const st = rounds.get(slug);
-  if (!st) return { running: false, competition: null, from: null, to: null, updatedAt: null, live: 0, finished: 0, error: null, games: [] };
+  if (!st) return { running: false, competition: null, from: null, to: null, updatedAt: null, live: 0, finished: 0, error: null, games: [], featuredId: null };
   const matches = st.data?.matches ?? [];
   return {
     running: true,
@@ -73,6 +76,7 @@ export function liveRoundStatus(slug: string): LiveRoundStatus {
     live: matches.filter((m) => m.state === "in").length,
     finished: matches.filter((m) => m.state === "post").length,
     error: st.error,
+    featuredId: st.featuredId,
     games: matches
       .filter((m) => m.id)
       .map((m) => ({
@@ -107,6 +111,7 @@ export function startLiveRound(slug: string, input: { competition: string; from:
     scores: new Map(),
     manual: new Map(),
     seenEvents: null,
+    featuredId: null,
     z4: null,
     basePlayed: new Map(),
     onUpdate,
@@ -127,6 +132,16 @@ export function stopLiveRound(slug: string) {
 // A goal called by hand (the director saw it on a faster feed): the alert goes
 // out now and the score shows it until the source catches up; the source's own
 // detection then finds no change, so the alert is not repeated.
+// Chooses the game whose lineups, cards and substitutions are followed (null = automatic).
+export function setFeatured(slug: string, matchId: string | null): boolean {
+  const st = rounds.get(slug);
+  if (!st) return false;
+  st.featuredId = matchId;
+  if (st.timer) clearTimeout(st.timer);
+  void poll(st, st.generation);
+  return true;
+}
+
 export function manualGoal(slug: string, matchId: string, side: "home" | "away"): boolean {
   const st = rounds.get(slug);
   const m = st?.data?.matches.find((x) => x.id === matchId);
@@ -196,7 +211,12 @@ async function poll(st: State, generation: number) {
     const data: LiveRound = st.data ?? { competition: st.competition, matches: [], table: [], alerts: [], updatedAt: 0 };
     data.matches = matches;
     // Lineups of the featured match: the first in progress, else the next to start.
-    const featured = matches.find((m) => m.state === "in") ?? matches.find((m) => m.state === "pre") ?? matches[matches.length - 1];
+    const featured =
+      (st.featuredId ? matches.find((m) => m.id === st.featuredId) : undefined) ??
+      matches.find((m) => m.state === "in") ??
+      matches.find((m) => m.state === "pre") ??
+      matches[matches.length - 1];
+    data.featuredId = st.featuredId && featured?.id === st.featuredId ? st.featuredId : null;
     const detail = featured?.id ? await fetchMatchDetail(st.competition, featured.id).catch(() => null) : null;
     if (detail) data.lineups = detail.lineups;
 
