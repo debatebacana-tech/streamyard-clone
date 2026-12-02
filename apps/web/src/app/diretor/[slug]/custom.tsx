@@ -22,6 +22,7 @@ const SOURCES: [SlotSource, string][] = [
   ["tabela", "🏆 Classificação ao vivo"],
   ["placares", "⚽ Placares da rodada"],
   ["tier", "📊 Tier list"],
+  ["selecao", "⭐ Seleção"],
   ["escalacao-casa", "📋 Escalação mandante"],
   ["escalacao-fora", "📋 Escalação visitante"],
 ];
@@ -119,6 +120,7 @@ export function CustomLayoutPanel() {
     if (s.source === "tabela") return "🏆 Classificação ao vivo";
     if (s.source === "placares") return "⚽ Placares da rodada";
     if (s.source === "tier") return "📊 Tier list";
+    if (s.source === "selecao") return "⭐ Seleção";
     if (s.source === "escalacao-casa") return "📋 Escalação mandante";
     if (s.source === "escalacao-fora") return "📋 Escalação visitante";
     const person = s.who ? people.find((p) => p.identity === s.who)?.name || s.name || "pessoa fora da sala" : "Próximo da fila";

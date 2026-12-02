@@ -43,6 +43,7 @@ import { HotSoundsBar } from "./hotsounds";
 import { ChatTab } from "./chat";
 import { ChatDock } from "./chatdock";
 import { PreviewLayoutEditor, readArrangement } from "./previewEditor";
+import { SelecaoPanel } from "./selecao";
 import { RecordControl, RecordingsPanel } from "./recording";
 
 function clientId(): string {
@@ -320,7 +321,7 @@ function ShortcutsHelp({ onClose }: { onClose: () => void }) {
   );
 }
 
-type TabId = "midia" | "twitter" | "tier" | "rodada" | "cena" | "chat" | "grafismos" | "placar" | "audio" | "roteiro" | "ajustes";
+type TabId = "selecao" | "midia" | "twitter" | "tier" | "rodada" | "cena" | "chat" | "grafismos" | "placar" | "audio" | "roteiro" | "ajustes";
 
 // Everything below the provider: header, rundown, monitors and the tabs.
 function Desk() {
@@ -341,6 +342,7 @@ function Desk() {
     { id: "grafismos", label: "Textos", icon: "🅰️" },
     { id: "midia", label: "Foto e vídeo", icon: "🖼️" },
     { id: "tier", label: "Tier list", icon: "📊" },
+    { id: "selecao", label: "Seleção", icon: "⭐" },
     { id: "twitter", label: "Twitter", icon: "𝕏" },
     { id: "roteiro", label: "Roteiro", icon: "🗂️" },
     { id: "ajustes", label: "Ajustes", icon: "⚙️" },
@@ -473,6 +475,12 @@ function Desk() {
       {active === "twitter" && (
         <Panel title="Twitter / X">
           <TwitterPanel />
+        </Panel>
+      )}
+
+      {active === "selecao" && (
+        <Panel title="Seleção (time do campeonato montado ao vivo)">
+          <SelecaoPanel />
         </Panel>
       )}
 

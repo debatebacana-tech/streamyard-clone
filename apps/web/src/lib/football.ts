@@ -437,3 +437,38 @@ export async function fetchMatchDetail(
   const w = awayRoster && side(awayRoster);
   return { lineups: h && w && h.starters.length && w.starters.length ? { home: h, away: w } : null, events };
 }
+
+// A club's squad (ESPN roster): name, shirt number and line (G, D, M, F).
+export type RosterPlayer = { name: string; short: string; number: string; line: "G" | "D" | "M" | "F" | "" };
+export async function fetchRoster(id: string, teamId: string): Promise<RosterPlayer[]> {
+  const data = o(await getJson(`/site/v2/sports/soccer/${id}/teams/${encodeURIComponent(teamId)}/roster`, 6 * 3600_000));
+  return a(data.athletes)
+    .map(o)
+    .map((p) => {
+      const line = s(o(p.position).abbreviation).toUpperCase();
+      return {
+        name: s(p.displayName).slice(0, 40),
+        short: (s(p.shortName) || s(p.displayName)).slice(0, 28),
+        number: s(p.jersey).slice(0, 3),
+        line: (["G", "D", "M", "F"].includes(line) ? line : "") as RosterPlayer["line"],
+      };
+    })
+    .filter((p) => p.name);
+}
+
+// Season leaders: top scorers and assists (ESPN statistics).
+export type Leader = { name: string; team: string; value: number; kind: "gols" | "assistências" };
+export async function fetchLeaders(id: string): Promise<Leader[]> {
+  const data = o(await getJson(`/site/v2/sports/soccer/${id}/statistics`, 3600_000));
+  const out: Leader[] = [];
+  for (const st of a(data.stats).map(o)) {
+    const kind = s(st.name) === "goalsLeaders" ? "gols" : s(st.name) === "assistsLeaders" ? "assistências" : null;
+    if (!kind) continue;
+    for (const l of a(st.leaders).map(o).slice(0, 10)) {
+      const ath = o(l.athlete);
+      const m = /(\d+)\s*$/.exec(s(l.displayValue));
+      out.push({ name: s(ath.displayName).slice(0, 40), team: s(o(ath.team).displayName).slice(0, 40), value: m ? Number(m[1]) : Number(l.value) || 0, kind });
+    }
+  }
+  return out;
+}

@@ -359,3 +359,11 @@ body {
   from { transform: scale(1); }
   to { transform: scale(1.14); }
 }
+/* Seleção: a picked player lands on the pitch. */
+.selecao-pick {
+  animation: selecao-pick 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes selecao-pick {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}

@@ -12,12 +12,25 @@ export type LayoutMode = "auto" | "spotlight" | "center" | "screen" | "solo" | "
 // same person when they join from another browser.
 // source: a person's camera or shared screen, or a panel (chat, live table,
 // round scores, tier list) placed like any window.
-export type SlotSource = "camera" | "screen" | "chat" | "tabela" | "placares" | "tier" | "escalacao-casa" | "escalacao-fora";
-export const PANEL_SOURCES: SlotSource[] = ["chat", "tabela", "placares", "tier", "escalacao-casa", "escalacao-fora"];
+export type SlotSource = "camera" | "screen" | "chat" | "tabela" | "placares" | "tier" | "escalacao-casa" | "escalacao-fora" | "selecao";
+export const PANEL_SOURCES: SlotSource[] = ["chat", "tabela", "placares", "tier", "escalacao-casa", "escalacao-fora", "selecao"];
 export const isPanelSlot = (s: { source: SlotSource }) => PANEL_SOURCES.includes(s.source);
 export type CustomSlot = { x: number; y: number; w: number; h: number; who: string | null; name: string; source: SlotSource };
 
 export const CUSTOM_PRESETS: { name: string; slots: CustomSlot[] }[] = [
+  {
+    // Especial Brasileirão: the "Seleção" being picked, big, with up to six people beside it.
+    name: "Especial: seleção + 6",
+    slots: [
+      { x: 0.012, y: 0.13, w: 0.645, h: 0.85, who: null, name: "", source: "selecao" },
+      { x: 0.67, y: 0.13, w: 0.155, h: 0.27, who: null, name: "", source: "camera" },
+      { x: 0.832, y: 0.13, w: 0.155, h: 0.27, who: null, name: "", source: "camera" },
+      { x: 0.67, y: 0.42, w: 0.155, h: 0.27, who: null, name: "", source: "camera" },
+      { x: 0.832, y: 0.42, w: 0.155, h: 0.27, who: null, name: "", source: "camera" },
+      { x: 0.67, y: 0.71, w: 0.155, h: 0.27, who: null, name: "", source: "camera" },
+      { x: 0.832, y: 0.71, w: 0.155, h: 0.27, who: null, name: "", source: "camera" },
+    ],
+  },
   {
     // Especial Brasileirão, during the game (no GC, the whole screen): both
     // lineups on the sides, the pitch (shared screen) with up to six people
@@ -386,6 +399,75 @@ export type ChatMessage = { id: string; author: string; text: string; avatarUrl:
 
 // badge: small score tag in the top-left corner.
 // badgeBig: the tag at 1.5x (when the screen is busy with the pitch, lineups...).
+// "Seleção" (team of the season built live): a pitch in a formation, the
+// candidates of each line ("selecionáveis") and who was picked for each spot.
+export type SelecaoGroup = "gol" | "lat" | "zag" | "mei" | "ata";
+// info: a stat line shown with the candidate ("21 gols"); photo: optional picture.
+export type SelecaoPlayer = { name: string; team: string; logo: string | null; info?: string; photo?: string | null };
+export type Selecao = {
+  visible: boolean;
+  // "full": whole screen; "split": pitch panel on the left, cameras on the right.
+  mode: "full" | "split";
+  title: string;
+  formation: "4-3-3" | "4-4-2" | "3-5-2";
+  // Picked player per formation spot (index), null = open.
+  picks: (SelecaoPlayer | null)[];
+  // Candidates per line.
+  candidates: Record<SelecaoGroup, SelecaoPlayer[]>;
+  // The line being voted now (its candidates show beside the pitch).
+  voting: SelecaoGroup | null;
+};
+export const SELECAO_GROUPS: { id: SelecaoGroup; label: string }[] = [
+  { id: "gol", label: "Goleiros" },
+  { id: "lat", label: "Laterais" },
+  { id: "zag", label: "Zagueiros" },
+  { id: "mei", label: "Meio-campistas" },
+  { id: "ata", label: "Atacantes" },
+];
+// Spots of each formation: position label, line, and place on a vertical
+// pitch (x, y in %, own goal at the bottom).
+export const FORMATIONS: Record<Selecao["formation"], { pos: string; group: SelecaoGroup; x: number; y: number }[]> = {
+  "4-3-3": [
+    { pos: "GOL", group: "gol", x: 50, y: 89 },
+    { pos: "LD", group: "lat", x: 85, y: 68 },
+    { pos: "ZAG", group: "zag", x: 63, y: 74 },
+    { pos: "ZAG", group: "zag", x: 37, y: 74 },
+    { pos: "LE", group: "lat", x: 15, y: 68 },
+    { pos: "MEI", group: "mei", x: 72, y: 46 },
+    { pos: "VOL", group: "mei", x: 50, y: 54 },
+    { pos: "MEI", group: "mei", x: 28, y: 46 },
+    { pos: "PD", group: "ata", x: 82, y: 21 },
+    { pos: "ATA", group: "ata", x: 50, y: 13 },
+    { pos: "PE", group: "ata", x: 18, y: 21 },
+  ],
+  "4-4-2": [
+    { pos: "GOL", group: "gol", x: 50, y: 89 },
+    { pos: "LD", group: "lat", x: 85, y: 68 },
+    { pos: "ZAG", group: "zag", x: 63, y: 74 },
+    { pos: "ZAG", group: "zag", x: 37, y: 74 },
+    { pos: "LE", group: "lat", x: 15, y: 68 },
+    { pos: "MD", group: "mei", x: 85, y: 42 },
+    { pos: "VOL", group: "mei", x: 62, y: 50 },
+    { pos: "VOL", group: "mei", x: 38, y: 50 },
+    { pos: "ME", group: "mei", x: 15, y: 42 },
+    { pos: "ATA", group: "ata", x: 64, y: 16 },
+    { pos: "ATA", group: "ata", x: 36, y: 16 },
+  ],
+  "3-5-2": [
+    { pos: "GOL", group: "gol", x: 50, y: 89 },
+    { pos: "ZAG", group: "zag", x: 72, y: 73 },
+    { pos: "ZAG", group: "zag", x: 50, y: 76 },
+    { pos: "ZAG", group: "zag", x: 28, y: 73 },
+    { pos: "ALD", group: "lat", x: 88, y: 46 },
+    { pos: "VOL", group: "mei", x: 62, y: 54 },
+    { pos: "MEI", group: "mei", x: 50, y: 40 },
+    { pos: "VOL", group: "mei", x: 38, y: 54 },
+    { pos: "ALE", group: "lat", x: 12, y: 46 },
+    { pos: "ATA", group: "ata", x: 64, y: 16 },
+    { pos: "ATA", group: "ata", x: 36, y: 16 },
+  ],
+};
+
 export type RoundOverlay = { strip: boolean; table: boolean; badge: boolean; badgeBig: boolean; badgeCenter: boolean; from: number; to: number; title: string };
 
 export type Scene = {
@@ -447,6 +529,7 @@ export type Scene = {
   // Live round over the cameras: a strip of every score at the bottom and a
   // mini table (ranks from..to) in the corner. Needs the live round on.
   roundOverlay: RoundOverlay;
+  selecao: Selecao;
   // When the last animated cut started (server time), so every output plays
   // the transition together.
   transitionAt: number | null;
@@ -581,6 +664,15 @@ export const DEFAULT_SCENE: Scene = {
   board: { kind: "none", competition: "bra.1", title: "", subtitle: "", logo: null, groups: [], matches: [], bracket: [] },
   tierList: { visible: false, mode: "split", title: "", tiers: DEFAULT_TIERS, items: [], showPool: true, labelWidth: 0, itemScale: 1 },
   tweet: { visible: false, mode: "side", card: null },
+  selecao: {
+    visible: false,
+    mode: "full",
+    title: "SELEÇÃO BACANA",
+    formation: "4-3-3",
+    picks: [],
+    candidates: { gol: [], lat: [], zag: [], mei: [], ata: [] },
+    voting: null,
+  },
   roundOverlay: { strip: false, table: false, badge: false, badgeBig: false, badgeCenter: false, from: 12, to: 18, title: "CONTRA O REBAIXAMENTO" },
   media: { visible: false, url: null, kind: "image", mode: "destaque", startedAt: null, pausedAt: null, loop: false, volume: 1 },
   transitionAt: null,
@@ -805,6 +897,38 @@ function kicks(value: unknown): Kick[] {
   return Array.isArray(value) ? value.filter((k): k is Kick => k === "goal" || k === "miss").slice(0, 30) : [];
 }
 
+function selecaoPlayer(input: unknown): SelecaoPlayer | null {
+  const p = obj(input);
+  const name = str(p.name, 40);
+  if (!name.trim()) return null;
+  const logo = url(p.logo);
+  const photo = url(p.photo);
+  return {
+    name,
+    team: str(p.team, 30),
+    logo: logo?.startsWith("https://") || logo?.startsWith("/") ? logo : null,
+    info: str(p.info, 30),
+    photo: photo?.startsWith("https://") || photo?.startsWith("/media/") ? photo : null,
+  };
+}
+
+function normalizeSelecao(input: unknown): Selecao {
+  const s = obj(input);
+  const formation = s.formation === "4-4-2" || s.formation === "3-5-2" ? s.formation : "4-3-3";
+  const c = obj(s.candidates);
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(selecaoPlayer).filter((x): x is SelecaoPlayer => x !== null).slice(0, 16) : []);
+  const voting = SELECAO_GROUPS.some((g) => g.id === s.voting) ? (s.voting as SelecaoGroup) : null;
+  return {
+    visible: bool(s.visible, false),
+    mode: s.mode === "split" ? "split" : "full",
+    title: str(s.title, 40, "SELEÇÃO BACANA"),
+    formation,
+    picks: (Array.isArray(s.picks) ? s.picks : []).slice(0, 11).map((x) => (x ? selecaoPlayer(x) : null)),
+    candidates: { gol: list(c.gol), lat: list(c.lat), zag: list(c.zag), mei: list(c.mei), ata: list(c.ata) },
+    voting,
+  };
+}
+
 export function normalizeSlots(input: unknown[]): CustomSlot[] {
   return input.slice(0, 12).map((raw) => {
     const c = obj(raw);
@@ -940,6 +1064,7 @@ export function normalizeScene(input: unknown): Scene {
         volume: num(m.volume, 1, 0, 1),
       } as ProjectedMedia;
     })(),
+    selecao: normalizeSelecao(raw.selecao),
     roundOverlay: (() => {
       const r = obj(raw.roundOverlay);
       const from = Math.round(num(r.from, 12, 1, 24));
@@ -985,6 +1110,7 @@ export function mergeScene(current: Scene, patch: unknown): Scene {
     screenCrop: { ...current.screenCrop, ...obj(p.screenCrop) },
     tweet: { ...current.tweet, ...obj(p.tweet) },
     roundOverlay: { ...current.roundOverlay, ...obj(p.roundOverlay) },
+    selecao: { ...current.selecao, ...obj(p.selecao) },
     media: { ...current.media, ...obj(p.media) },
     // Only the server's animated cut sets this.
     transitionAt: current.transitionAt,

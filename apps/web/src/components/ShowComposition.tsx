@@ -20,6 +20,7 @@ import { competition as findCompetition } from "@/lib/competitions";
 
 const competitionLogo = (id: string | undefined) => (id ? (findCompetition(id)?.logo ?? null) : null);
 import { TIER_W, TierPanel, TierScreen } from "./TierBoard";
+import { SELECAO_W, SelecaoBoard, SelecaoScreen } from "./SelecaoBoard";
 import { isPanelSlot, type LiveRoundData } from "@/lib/scene";
 import { TWEET_W, TweetCardView } from "./TweetCard";
 import { ProjectedMediaView } from "./ProjectedMedia";
@@ -392,6 +393,7 @@ function CustomStage({ scene, stage, pool, branding, chat, round }: {
         }
         if (slot.source === "placares") return <RoundStrip key={`placares-${i}`} matches={round?.matches ?? []} logo={competitionLogo(round?.competition)} rect={rect} />;
         if (slot.source === "tier") return <TierPanel key={`tier-${i}`} list={scene.tierList} rect={rect} />;
+        if (slot.source === "selecao") return <SelecaoBoard key={`selecao-${i}`} sel={scene.selecao} rect={rect} />;
         if (slot.source === "escalacao-casa" || slot.source === "escalacao-fora") {
           const lineup = round?.lineups ? (slot.source === "escalacao-casa" ? round.lineups.home : round.lineups.away) : null;
           return <LineupPanel key={`${slot.source}-${i}`} lineup={lineup} rect={rect} side={slot.source === "escalacao-casa" ? "casa" : "fora"} />;
@@ -1359,6 +1361,9 @@ export function ShowComposition({
   const webOn = scene.web.visible && scene.web.url !== "";
   const tierOn = scene.tierList.visible;
   const tierSplit = tierOn && scene.tierList.mode === "split";
+  // Seleção: whole screen, or a pitch panel on the left with the cameras on the right.
+  const selOn = scene.selecao.visible;
+  const selSplit = selOn && scene.selecao.mode === "split" && !tierSplit;
   // The tier list panel takes the left side; a side web widget then goes right.
   const webSide = webOn && (scene.web.position === "left" || scene.web.position === "right") ? scene.web.position : null;
   const side = tierSplit && webSide ? "right" : webSide;
@@ -1388,7 +1393,7 @@ export function ShowComposition({
   const qrSide = show.qr?.side ?? null;
   const box: Box = {
     top,
-    left: (tierSplit ? 24 + TIER_W + 16 : side === "left" ? 24 + SIDE_W + 16 : tweetSide === "left" ? 24 + TWEET_W + 16 : 24) + (qrSide === "left" ? QR_W + 16 : 0),
+    left: (selSplit ? 24 + SELECAO_W + 16 : tierSplit ? 24 + TIER_W + 16 : side === "left" ? 24 + SIDE_W + 16 : tweetSide === "left" ? 24 + TWEET_W + 16 : 24) + (qrSide === "left" ? QR_W + 16 : 0),
     right:
       (side === "right" ? 24 + SIDE_W + 16 : 24) +
       (chatOn ? CHAT_W + 16 : 0) +
@@ -1398,7 +1403,7 @@ export function ShowComposition({
     bottom: Math.max(y, 24),
   };
   // Re-keys the stage when the arrangement changes, so a cut fades in.
-  const arrangement = `${scene.layout}:${scene.featuredSide}:${scene.layout === "custom" ? JSON.stringify(scene.custom) : ""}|${stage.map((t) => `${t.participant.identity}:${t.source}`).join(",")}|${chatOn}|${qrSide}|${side}|${tierSplit}|${tweetSide}|${mediaOn ? `${scene.media.mode}:${scene.media.url}` : ""}|${stripOn}|${miniOn}`;
+  const arrangement = `${scene.layout}:${scene.featuredSide}:${scene.layout === "custom" ? JSON.stringify(scene.custom) : ""}|${stage.map((t) => `${t.participant.identity}:${t.source}`).join(",")}|${chatOn}|${qrSide}|${side}|${tierSplit}|${tweetSide}|${mediaOn ? `${scene.media.mode}:${scene.media.url}` : ""}|${stripOn}|${miniOn}|${selSplit}`;
 
   return (
     <ScaledCanvas>
@@ -1429,6 +1434,7 @@ export function ShowComposition({
           </div>
         )}
         {tierSplit && <TierPanel list={scene.tierList} top={box.top} bottom={box.bottom} />}
+        {selSplit && <SelecaoBoard sel={scene.selecao} rect={{ left: 24, top: box.top, width: SELECAO_W, height: CANVAS_H - box.top - box.bottom }} />}
         {tweet && tweetSide && (
           <TweetCardView
             key={tweet.id}
@@ -1485,6 +1491,7 @@ export function ShowComposition({
             }}
           />
         )}
+        {selOn && scene.selecao.mode === "full" && <SelecaoScreen sel={scene.selecao} branding={branding} />}
         {tierOn && !tierSplit && <TierScreen list={scene.tierList} branding={branding} />}
         {scene.board.kind !== "none" && <BoardScreen board={withLiveRound(scene.board, show.round)} branding={branding} live={isLiveBoard(scene.board, show.round)} />}
         {scene.screen.kind !== "none" &&

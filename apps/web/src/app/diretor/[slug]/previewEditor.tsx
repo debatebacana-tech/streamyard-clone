@@ -18,6 +18,7 @@ const PANEL_LABEL: Partial<Record<SlotSource, string>> = {
   tabela: "🏆 Classificação",
   placares: "⚽ Placares",
   tier: "📊 Tier list",
+  selecao: "⭐ Seleção",
   "escalacao-casa": "📋 Escalação mandante",
   "escalacao-fora": "📋 Escalação visitante",
 };
