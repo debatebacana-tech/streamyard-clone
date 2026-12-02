@@ -401,7 +401,7 @@ export type ChatMessage = { id: string; author: string; text: string; avatarUrl:
 // badgeBig: the tag at 1.5x (when the screen is busy with the pitch, lineups...).
 // "Seleção" (team of the season built live): a pitch in a formation, the
 // candidates of each line ("selecionáveis") and who was picked for each spot.
-export type SelecaoGroup = "gol" | "lat" | "zag" | "mei" | "ata";
+export type SelecaoGroup = "gol" | "lat" | "zag" | "mei" | "ata" | "tec";
 // info: a stat line shown with the candidate ("21 gols"); photo: optional picture.
 export type SelecaoPlayer = { name: string; team: string; logo: string | null; info?: string; photo?: string | null };
 export type Selecao = {
@@ -410,7 +410,7 @@ export type Selecao = {
   mode: "full" | "split";
   title: string;
   formation: "4-3-3" | "4-4-2" | "3-5-2";
-  // Picked player per formation spot (index), null = open.
+  // Picked player per formation spot (index; the coach is the last), null = open.
   picks: (SelecaoPlayer | null)[];
   // Candidates per line.
   candidates: Record<SelecaoGroup, SelecaoPlayer[]>;
@@ -423,6 +423,7 @@ export const SELECAO_GROUPS: { id: SelecaoGroup; label: string }[] = [
   { id: "zag", label: "Zagueiros" },
   { id: "mei", label: "Meio-campistas" },
   { id: "ata", label: "Atacantes" },
+  { id: "tec", label: "Técnicos" },
 ];
 // Spots of each formation: position label, line, and place on a vertical
 // pitch (x, y in %, own goal at the bottom).
@@ -439,6 +440,7 @@ export const FORMATIONS: Record<Selecao["formation"], { pos: string; group: Sele
     { pos: "PD", group: "ata", x: 82, y: 21 },
     { pos: "ATA", group: "ata", x: 50, y: 13 },
     { pos: "PE", group: "ata", x: 18, y: 21 },
+    { pos: "TÉC", group: "tec", x: 15, y: 91 },
   ],
   "4-4-2": [
     { pos: "GOL", group: "gol", x: 50, y: 89 },
@@ -452,6 +454,7 @@ export const FORMATIONS: Record<Selecao["formation"], { pos: string; group: Sele
     { pos: "ME", group: "mei", x: 15, y: 42 },
     { pos: "ATA", group: "ata", x: 64, y: 16 },
     { pos: "ATA", group: "ata", x: 36, y: 16 },
+    { pos: "TÉC", group: "tec", x: 15, y: 91 },
   ],
   "3-5-2": [
     { pos: "GOL", group: "gol", x: 50, y: 89 },
@@ -465,6 +468,7 @@ export const FORMATIONS: Record<Selecao["formation"], { pos: string; group: Sele
     { pos: "ALE", group: "lat", x: 12, y: 46 },
     { pos: "ATA", group: "ata", x: 64, y: 16 },
     { pos: "ATA", group: "ata", x: 36, y: 16 },
+    { pos: "TÉC", group: "tec", x: 15, y: 91 },
   ],
 };
 
@@ -670,7 +674,7 @@ export const DEFAULT_SCENE: Scene = {
     title: "SELEÇÃO BACANA",
     formation: "4-3-3",
     picks: [],
-    candidates: { gol: [], lat: [], zag: [], mei: [], ata: [] },
+    candidates: { gol: [], lat: [], zag: [], mei: [], ata: [], tec: [] },
     voting: null,
   },
   roundOverlay: { strip: false, table: false, badge: false, badgeBig: false, badgeCenter: false, from: 12, to: 18, title: "CONTRA O REBAIXAMENTO" },
@@ -923,8 +927,8 @@ function normalizeSelecao(input: unknown): Selecao {
     mode: s.mode === "split" ? "split" : "full",
     title: str(s.title, 40, "SELEÇÃO BACANA"),
     formation,
-    picks: (Array.isArray(s.picks) ? s.picks : []).slice(0, 11).map((x) => (x ? selecaoPlayer(x) : null)),
-    candidates: { gol: list(c.gol), lat: list(c.lat), zag: list(c.zag), mei: list(c.mei), ata: list(c.ata) },
+    picks: (Array.isArray(s.picks) ? s.picks : []).slice(0, 12).map((x) => (x ? selecaoPlayer(x) : null)),
+    candidates: { gol: list(c.gol), lat: list(c.lat), zag: list(c.zag), mei: list(c.mei), ata: list(c.ata), tec: list(c.tec) },
     voting,
   };
 }

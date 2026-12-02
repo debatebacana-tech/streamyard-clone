@@ -88,7 +88,7 @@ function Pitch({ sel, width, height }: { sel: Selecao; width: number; height: nu
               className="mt-1 max-w-full truncate rounded px-1.5 text-center uppercase"
               style={{ ...CONDENSED, fontWeight: 700, fontSize: nameSize, lineHeight: 1.25, background: p ? "#0c0c0c" : "transparent", color: p ? "#fff" : "rgba(255,255,255,0.75)" }}
             >
-              {p ? p.name : ""}
+              {p ? (spot.group === "tec" ? `TÉC · ${p.name}` : p.name) : ""}
             </span>
           </div>
         );
@@ -184,7 +184,8 @@ export function SelecaoBoard({ sel, rect }: { sel: Selecao; rect: Rect }) {
 
 // Whole screen, in the show's board look.
 export function SelecaoScreen({ sel, branding }: { sel: Selecao; branding: ProgramBranding }) {
-  const picked = sel.picks.filter(Boolean).length;
+  const spots = FORMATIONS[sel.formation];
+  const picked = spots.filter((spot, i) => spot.group !== "tec" && sel.picks[i]).length;
   return (
     <div className="absolute inset-0 z-[34] overflow-hidden" style={{ background: "radial-gradient(ellipse at 50% 35%, #161616, #050505 75%)" }}>
       <Corners />

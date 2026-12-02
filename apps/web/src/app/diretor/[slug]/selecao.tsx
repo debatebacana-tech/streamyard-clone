@@ -17,7 +17,7 @@ const btnLime = "rounded-md bg-[#DFFF00] px-3 py-1.5 text-sm font-bold text-blac
 type Club = { id: string; name: string; logo: string | null };
 type RosterPlayer = { name: string; short: string; number: string; line: "G" | "D" | "M" | "F" | "" };
 type Leader = { name: string; team: string; value: number; kind: string };
-const LINE: Record<SelecaoGroup, RosterPlayer["line"]> = { gol: "G", lat: "D", zag: "D", mei: "M", ata: "F" };
+const LINE: Record<SelecaoGroup, RosterPlayer["line"]> = { gol: "G", lat: "D", zag: "D", mei: "M", ata: "F", tec: "" };
 
 // Leaders' club names differ from the table's ("Athletico Paranaense" / "Athletico-PR"): match on the first word.
 const sameClub = (a: string, b: string) => {
@@ -28,6 +28,11 @@ const sameClub = (a: string, b: string) => {
 // Pick candidates from ESPN: a club's squad filtered by the line, and (for
 // forwards / midfielders) the season's top scorers / assists.
 function FromEspn({ group, clubs, onAdd, have }: { group: SelecaoGroup; clubs: Club[]; onAdd: (p: SelecaoPlayer) => void; have: Set<string> }) {
+  if (group === "tec") return <p className="text-[11px] text-neutral-500">A ESPN não informa os técnicos: digite o nome e escolha o clube.</p>;
+  return <FromEspnList group={group} clubs={clubs} onAdd={onAdd} have={have} />;
+}
+
+function FromEspnList({ group, clubs, onAdd, have }: { group: SelecaoGroup; clubs: Club[]; onAdd: (p: SelecaoPlayer) => void; have: Set<string> }) {
   const [club, setClub] = useState("");
   const [players, setPlayers] = useState<RosterPlayer[] | null>(null);
   const [leaders, setLeaders] = useState<Leader[] | null>(null);
@@ -75,17 +80,17 @@ function FromEspn({ group, clubs, onAdd, have }: { group: SelecaoGroup; clubs: C
         <div className="flex flex-wrap gap-1.5">
           {shown.length === 0 && <span className="text-xs text-neutral-500">Nenhum jogador dessa posição no elenco da ESPN.</span>}
           {shown.map((p) => {
-            const added = have.has(`${p.short}|${c.name}`);
+            const added = have.has(`${p.name}|${c.name}`);
             return (
               <button
                 key={p.name}
                 disabled={added}
-                onClick={() => onAdd({ name: p.short, team: c.name, logo: c.logo })}
+                onClick={() => onAdd({ name: p.name, team: c.name, logo: c.logo })}
                 className="rounded-md bg-neutral-800 px-2 py-1 text-xs hover:bg-neutral-700 disabled:opacity-40"
                 title={p.name}
               >
                 {p.number && <span className="text-neutral-500">{p.number} </span>}
-                {p.short}
+                {p.name}
                 {added ? " ✓" : " +"}
               </button>
             );
@@ -135,7 +140,7 @@ function useClubs(): Club[] {
   return clubs;
 }
 
-function AddCandidate({ clubs, onAdd }: { clubs: Club[]; onAdd: (p: SelecaoPlayer) => void }) {
+function AddCandidate({ clubs, onAdd, placeholder }: { clubs: Club[]; onAdd: (p: SelecaoPlayer) => void; placeholder: string }) {
   const [name, setName] = useState("");
   const [club, setClub] = useState("");
   const add = () => {
@@ -146,7 +151,7 @@ function AddCandidate({ clubs, onAdd }: { clubs: Club[]; onAdd: (p: SelecaoPlaye
   };
   return (
     <div className="flex flex-wrap gap-2">
-      <input className={`${input} w-44`} placeholder="Nome do jogador" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+      <input className={`${input} w-44`} placeholder={placeholder} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
       <select className={input} value={club} onChange={(e) => setClub(e.target.value)}>
         <option value="">Clube…</option>
         {clubs.map((c) => (
@@ -174,7 +179,7 @@ export function SelecaoPanel() {
 
   const setCandidates = (g: SelecaoGroup, list: SelecaoPlayer[]) => update({ candidates: { ...sel.candidates, [g]: list.slice(0, 16) } });
   const pick = (i: number, p: SelecaoPlayer | null) => {
-    const picks = Array.from({ length: 11 }, (_, j) => sel.picks[j] ?? null);
+    const picks = Array.from({ length: 12 }, (_, j) => sel.picks[j] ?? null);
     picks[i] = p;
     void update({ picks });
   };
@@ -251,6 +256,22 @@ export function SelecaoPanel() {
                     {p.info ? ` · ${p.info}` : ""}
                   </span>
                   <button
+                    className="px-1 text-xs text-neutral-500 hover:text-white"
+                    title="Mudar o nome que aparece na tela (ex: Puma Rodrigues)"
+                    onClick={() => {
+                      const name = prompt("Nome que aparece na tela:", p.name)?.trim().slice(0, 40);
+                      if (!name || name === p.name) return;
+                      void setCandidates(
+                        g.id,
+                        list.map((x, k) => (k === j ? { ...x, name } : x)),
+                      );
+                      const picks = Array.from({ length: 12 }, (_, k) => sel.picks[k] ?? null).map((x) => (x && x.name === p.name && x.team === p.team ? { ...x, name } : x));
+                      void update({ picks });
+                    }}
+                  >
+                    ✏️
+                  </button>
+                  <button
                     className={`px-1 text-xs ${p.photo ? "text-emerald-400" : "text-neutral-500"} hover:text-white`}
                     onClick={() => setPhotoFor(photoFor === `${g.id}|${j}` ? null : `${g.id}|${j}`)}
                     title="Foto do jogador (opcional; sem foto aparece o escudo)"
@@ -278,14 +299,14 @@ export function SelecaoPanel() {
                     void setCandidates(g.id, next);
                     // A picked player shows the new photo too.
                     const old = list[j];
-                    const picks = Array.from({ length: 11 }, (_, k) => sel.picks[k] ?? null).map((x) => (x && x.name === old.name && x.team === old.team ? { ...x, photo } : x));
+                    const picks = Array.from({ length: 12 }, (_, k) => sel.picks[k] ?? null).map((x) => (x && x.name === old.name && x.team === old.team ? { ...x, photo } : x));
                     void update({ picks });
                   }}
                 />
               </div>
             )}
             <FromEspn group={g.id} clubs={clubs} have={new Set(list.map((p) => `${p.name}|${p.team}`))} onAdd={(p) => setCandidates(g.id, [...list, p])} />
-            <AddCandidate clubs={clubs} onAdd={(p) => setCandidates(g.id, [...list, p])} />
+            <AddCandidate clubs={clubs} placeholder={g.id === "tec" ? "Nome do técnico" : "Nome do jogador"} onAdd={(p) => setCandidates(g.id, [...list, p])} />
 
             <div className="flex flex-wrap gap-3 border-t border-neutral-800 pt-2">
               {mySpots.map((s) => (
