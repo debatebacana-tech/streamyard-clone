@@ -371,16 +371,36 @@ export function reflowCameras(slots: CustomSlot[], tracks: (TrackReferenceOrPlac
   return next;
 }
 
-function CustomStage({ scene, stage, pool, branding, chat, round }: {
+// A drawn layout never goes under the scoreboard (top-left) or the bottom
+// graphics (scoreboard bar, GC, ticker): when they are on and the windows
+// reach their area, the whole layout is squeezed vertically to fit between.
+export function fitBetween(slots: CustomSlot[], topPx: number, bottomPx: number): CustomSlot[] {
+  if (!slots.length) return slots;
+  const minY = Math.min(...slots.map((s) => s.y));
+  const maxB = Math.max(...slots.map((s) => s.y + s.h));
+  const top = Math.max(minY, topPx / CANVAS_H);
+  const bottom = Math.min(maxB, 1 - bottomPx / CANVAS_H);
+  if (top <= minY + 0.002 && bottom >= maxB - 0.002) return slots;
+  if (bottom - top < 0.2) return slots;
+  const k = (bottom - top) / (maxB - minY);
+  return slots.map((s) => ({ ...s, y: top + (s.y - minY) * k, h: s.h * k }));
+}
+
+function CustomStage({ scene, stage, pool, branding, chat, round, box }: {
   scene: Scene;
   stage: TrackReferenceOrPlaceholder[];
   pool: TrackReferenceOrPlaceholder[];
   branding: ProgramBranding;
   chat: ChatMessage[];
   round: LiveRoundData | null;
+  box: Box;
 }) {
   const tracks = resolveCustom(scene, stage, pool);
-  const slots = reflowCameras(scene.custom, tracks);
+  const bugOn = scene.scoreboard.visible && scene.scoreboard.style === "bug";
+  const topPx = bugOn ? box.top : scene.roundOverlay.badge && scene.roundOverlay.badgeBig ? 112 : 0;
+  // The bottom stack (bar, GC, ticker) only when something is in it.
+  const bottomPx = box.bottom > 30 ? box.bottom : 0;
+  const slots = reflowCameras(fitBetween(scene.custom, topPx, bottomPx), tracks);
   return (
     <>
       {slots.map((slot, i) => {
@@ -389,8 +409,11 @@ function CustomStage({ scene, stage, pool, branding, chat, round }: {
         if (slot.source === "tabela") {
           const o = scene.roundOverlay;
           const rows = (round?.table[0]?.rows ?? []).filter((r) => r.rank >= o.from && r.rank <= o.to);
+          // No live round yet: no empty box on air.
+          if (!rows.length) return null;
           return <MiniTable key={`tabela-${i}`} rows={rows} title={o.title} logo={competitionLogo(round?.competition)} rect={rect} />;
         }
+        if (slot.source === "placares" && !round?.matches.length) return null;
         if (slot.source === "placares") return <RoundStrip key={`placares-${i}`} matches={round?.matches ?? []} logo={competitionLogo(round?.competition)} rect={rect} />;
         if (slot.source === "tier") return <TierPanel key={`tier-${i}`} list={scene.tierList} rect={rect} />;
         if (slot.source === "selecao") return <SelecaoBoard key={`selecao-${i}`} sel={scene.selecao} rect={rect} />;
@@ -424,7 +447,7 @@ function Stage({ stage, scene, branding, box, pool, chat, round }: {
   chat: ChatMessage[];
   round: LiveRoundData | null;
 }) {
-  if (scene.layout === "custom") return <CustomStage scene={scene} stage={stage} pool={pool} branding={branding} chat={chat} round={round} />;
+  if (scene.layout === "custom") return <CustomStage scene={scene} stage={stage} pool={pool} branding={branding} chat={chat} round={round} box={box} />;
   if (stage.length === 0) return null;
   const featured = pickFeatured(stage, scene);
   const others = stage.filter((t) => t !== featured);
@@ -688,7 +711,7 @@ function PenaltyStrip({ scene, width }: { scene: Scene; width?: number }) {
   );
 }
 
-function ScoreboardBug({ scene, branding }: { scene: Scene; branding: ProgramBranding }) {
+export function ScoreboardBug({ scene, branding }: { scene: Scene; branding: ProgramBranding }) {
   const { home, away, clock, theme } = scene.scoreboard;
   const team = (t: Team) => (
     <div className="relative z-10 flex items-center gap-2 px-3">
@@ -1388,7 +1411,8 @@ export function ShowComposition({
   if (gcOn || highlightOn) y += GC_H + 22;
   const headerOn = scene.showLogo;
   // The logo + live bug sit in the top-right corner (about 96 px tall).
-  const top = bugOn ? (themeTab ? 128 : 100) : headerOn ? 104 : 90;
+  // Room under the scoreboard (competition tab + score bar) so it never touches a window.
+  const top = bugOn ? (themeTab ? 140 : 108) : headerOn ? 104 : 90;
   // The Pix QR card takes its own column, like the chat (the cameras make room).
   const qrSide = show.qr?.side ?? null;
   const box: Box = {
